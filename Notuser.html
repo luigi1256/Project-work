@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Studio</title>
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <script src="./theme/theme_one.js"></script>          
+  <link rel="stylesheet" href="notification.css">
+</head>
+<body>
+
+  <header class="app-header">
+  
+  <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+    <span class="brand">Not A Studio</span>
+    
+    <nav class="main-nav">
+      <a href="index.html"><button>Main Page</button></a>
+    </nav>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;font-size: 1.2em;">
+
+    <div class="notification-wrapper" style="position: relative;">
+      <button id="btn-notifications" class="notification-btn" title="Notifiche">
+        🔔 <span id="notif-badge" class="notification-badge">0</span>
+      </button>
+      <div id="notif-dropdown" class="notification-dropdown">
+        <div class="notification-header-title">
+          <span>Notifications</span>
+          <span class="notification-subtitle">Kind 6 & 1111, 7,1</span>
+        </div>
+        <div id="notif-list" class="notification-list">
+          No new notifications
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px;font-size: 1.2em;">                                                                                                                                                                
+      <h4 style="margin: 0;  white-space: nowrap;">🌐 User Relays</h4>                                                                                                                       
+      <button id="fetch-nip65-btn" title="Import the event Kind 10002" style="font-size: 0.6em; padding: 3px 6px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; margin: 0;">
+        🔄 NIP-65                                                                                                                                                                                                              
+      </button>                                                                                                                                                                                                                
+    </div>                                                                                                                                                                                                                     
+    
+      <div class="header-right">                                                                               
+        <div id="user-status" class="status-indicator">🔐 Not Connected</div>                                  
+        <div class="signer-wrapper">                                                                             
+          <button id="btn-connect-menu" class="primary">Connect ▼</button>                                     
+          <div id="signer-menu-box" class="signer-menu-box" style="display: none;">                            
+            <button id="btn-nip07" class="signer-menu-btn">🔌 Extension (NIP-07)</button>                      
+            <button id="btn-nip55" class="signer-menu-btn">📱 Android Amber (NIP-55)</button>                  
+            <button id="btn-nip46" class="signer-menu-btn">🌐 NostrConnect (NIP-46)</button>                   
+            <button id="btn-logout" class="signer-menu-btn logout" style="display: none;">🚪 Log out</button>  
+          </div>                                                                                               
+        </div>                                                                                                  
+      </div>                                                                                                    
+        
+  </div>
+
+</header>            
+
+
+<div id="notification-detail-board" style="display: none; position: fixed; top: 0; right: 0; width: 100%; max-width: 450px; height: 100%; background: #222; border-left: 1px solid #444; z-index: 1000; box-shadow: -5px 0 15px rgba(0,0,0,0.5); padding: 20px; color: #fff; overflow-y: auto; box-sizing: border-box;">
+  
+  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 15px;">
+    <h3 id="board-title" style="margin: 0; font-size: 1.1em; color: #8ab4f8;">Detail Notification</h3>
+    <button id="close-board-btn" style="background: transparent; border: none; color: #aaa; font-size: 1.5em; cursor: pointer; padding: 5px 10px;" title="Chiudi">✕</button>
+  </div>
+
+  <div id="board-content">
+    
+  </div>
+
+</div>
+
+       <div id="qr-box" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1e1e1e; border: 1px solid #444; padding: 20px; border-radius: 8px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.8); text-align: center;">                                                                    
+       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">                                                                                                                                                                                                                                         
+         <p id="qr-instruction" style="font-size: 0.85rem; color: #ccc; margin: 0;">Scan the phone...</p>                                                                                                                                                                                                                                 
+         <button id="btn-close-qr" style="background: transparent; border: none; color: #aaa; font-size: 1.1em; cursor: pointer;">✕</button>                                                                                                                                                                                                         
+       </div>                                                                                                                                                                                                                                                                                                                                         
+       <div id="qrcode" style="background: white; padding: 10px; border-radius: 6px; display: inline-block;"></div>                                                                                                                                                                                                                                   
+     </div>                                                                                                                                                                                                                                                                                                                                           
+
+<script type="module">
+  
+  import { initNotificationUI,set_relay_nip65 } from './modules/notifications.js';
+  import { initHeader } from './modules/header_not.js';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initHeader();
+    initNotificationUI();
+    set_relay_nip65();
+    const board = document.getElementById('notification-detail-board');
+    const closeBtn = document.getElementById('close-board-btn');
+    if (closeBtn && board) {
+      closeBtn.addEventListener('click', () => {
+        board.style.display = 'none';
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && board && board.style.display !== 'none' && board.style.display !== '') {
+        board.style.display = 'none';
+      }
+    });
+  });    
+    
+
+</script>
+
+</body>
+</html>

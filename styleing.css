@@ -1,0 +1,385 @@
+/* --- RESET E STILI BASE --- */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #030712; /* Equivalente a gray-950 */
+    color: #f3f4f6; /* Equivalente a gray-100 */
+    min-height: 100vh;
+    padding-bottom: 6rem;
+}
+
+/* --- HEADER PRINCIPALE --- */
+.app-header {
+    max-width: 56rem;
+    margin: 0 auto;
+    padding: 2rem 1rem 1rem 1rem;
+    text-align: center;
+    border-bottom: 1px solid #1f2937;
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .app-header {
+        flex-direction: row;
+        justify-content: space-between;
+        text-align: left;
+    }
+}
+
+.header-title {
+    font-size: 1.875rem;
+    font-weight: 800;
+    background: linear-gradient(to right, #7e7966, #a58a98, #9333ea);
+    text-decoration-color: #1f2937;
+    margin-bottom: 0.25rem;
+}
+
+.header-subtitle {
+    font-size: 0.75rem;
+    color: #9ca3af;
+}
+
+/* --- MENU UTENTE & TENDINA --- */
+.user-menu-wrapper {
+    position: relative;
+}
+
+.user-menu-box {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background-color: #111827;
+    border: 1px solid #1f2937;
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+}
+
+#user-status {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #9ca3af;
+}
+
+.btn-menu-toggle {
+    background-color: #9333ea;
+    color: #ffffff;
+    border: none;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-menu-toggle:hover {
+    background-color: #a855f7;
+}
+
+.dropdown-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 12rem;
+    background-color: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    padding: 0.5rem;
+    z-index: 50;
+    text-align: left;
+}
+
+.dropdown-menu.show {
+    display: block;
+}
+
+.dropdown-item {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #d1d5db;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.dropdown-item:hover {
+    background-color: #1f2937;
+}
+
+.dropdown-item.logout {
+    color: #f87171;
+}
+.dropdown-item.logout:hover {
+    background-color: rgba(127, 29, 29, 0.4);
+}
+
+/* --- QR CODE MODAL / BOX --- */
+.qr-container {
+    max-width: 28rem;
+    margin: 0 auto 1.5rem auto;
+    padding: 0 1rem;
+    display: none;
+}
+
+.qr-card {
+    background-color: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    text-align: center;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+}
+
+.qr-card h4 {
+    font-size: 0.875rem;
+    font-weight: bold;
+    color: #e5e7eb;
+    margin-bottom: 0.75rem;
+}
+
+#qrcode {
+    background: #ffffff;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    display: inline-flex;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+}
+
+/* --- LAYOUT PRINCIPALE A GRIGLIA --- */
+.main-grid {
+    max-width: 56rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .main-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* --- CARD / PANNELLI --- */
+.card {
+    background-color: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.card-span-1 {
+    grid-column: span 1;
+}
+
+.card-span-2 {
+    grid-column: span 2;
+}
+
+@media (min-width: 768px) {
+    .card-span-2 {
+        grid-column: span 2;
+    }
+}
+
+.card-title {
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: #c084fc;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #1f2937;
+    padding-bottom: 0.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.badge {
+    font-size: 0.65rem;
+    background-color: rgba(147, 51, 234, 0.2);
+    color: #d8b4fe;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(147, 51, 234, 0.4);
+    font-weight: normal;
+    text-transform: none;
+}
+
+/* --- FORM CONTROLS (Input, Textarea) --- */
+label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #9ca3af;
+    margin-bottom: 0.25rem;
+}
+
+input[type="text"], textarea, input[type="file"] {
+    width: 100%;
+    background-color: #030712;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.75rem;
+    color: #f3f4f6;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+input[type="text"]:focus, textarea:focus {
+    border-color: #9333ea;
+}
+
+textarea {
+    resize: vertical;
+}
+
+input[type="file"]::file-selector-button {
+    margin-right: 1rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+    border: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: #9333ea;
+    color: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+input[type="file"]::file-selector-button:hover {
+    background-color: #a855f7;
+}
+
+.info-box {
+    margin-top: auto;
+    background-color: #030712;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    font-size: 0.7rem;
+    color: #9ca3af;
+    line-height: 1.4;
+}
+
+/* --- BOTTONI DI PUBLICAZIONE --- */
+.action-buttons {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #1f2937;
+}
+
+@media (min-width: 640px) {
+    .action-buttons {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.btn-publish {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: none;
+    border-radius: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s, opacity 0.2s;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+}
+
+.btn-kind1 {
+    background-color: #9333ea;
+    color: #ffffff;
+}
+.btn-kind1:hover:not(:disabled) {
+    background-color: #a855f7;
+}
+
+.btn-kind20 {
+    background-color: #db2777;
+    color: #ffffff;
+}
+.btn-kind20:hover:not(:disabled) {
+    background-color: #ec4899;
+}
+
+.btn-publish:disabled {
+    background-color: #1f2937;
+    color: #4b5563;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.btn-secondary {
+    background-color: #1f2937;
+    color: #d1d5db;
+    border: none;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+.btn-secondary:hover {
+    background-color: #374151;
+}
+
+/* --- LOG ATTIVITÀ --- */
+.logs-section {
+    max-width: 56rem;
+    margin: 1.5rem auto 0 auto;
+    padding: 0 1rem;
+}
+
+.logs-card {
+    background-color: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+}
+
+#logs {
+    width: 100%;
+    height: 9rem;
+    background-color: #030712;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #34d399; /* Verde terminale pulito */
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}

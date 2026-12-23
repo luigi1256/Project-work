@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nostr Photo Publisher (Kind 1 & Kind 20 + Blossom)</title>
+    <link rel="stylesheet" href="styleing.css">
+</head>
+<body>
+
+    <header class="app-header">
+        <div style="justify-content: center; text-align: center;">
+            <h2 class="header-title"> Photo Publisher</h2>
+            <p class="header-subtitle">Carica su Blossom Servers (10063) & Pubblica (Kind 1 / Kind 20)</p>
+        </div>
+        
+        <div class="user-menu-wrapper">
+            <div class="user-menu-box">
+                <span id="user-status">🔐 Non Connesso</span>
+                <button id="btn-connect-menu" class="btn-menu-toggle">Connetti ▼</button>
+            </div>
+            
+            <div id="signer-menu-box" class="dropdown-menu">
+                <button id="btn-nip07" class="dropdown-item">Estensione (NIP-07)</button>
+                <button id="btn-nip55" class="dropdown-item">Amber (NIP-55)</button>
+                <button id="btn-nip46" class="dropdown-item">NostrConnect (QR)</button>
+                <button id="btn-logout" class="dropdown-item logout" style="display: none;">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <div id="qr-box" class="qr-container">
+        <div class="qr-card">
+            <h4>Scansiona con il tuo Bunker</h4>
+            <div id="qrcode"></div>
+            <div>
+                <button id="btn-close-qr" class="btn-secondary">Chiudi QR</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="main-grid">
+        
+        <div class="card card-span-1">
+            <div class="card-title">Configurazione</div>
+            
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                    <label style="margin:0;">Blossom Server URL</label>
+                    <button onclick="cercaKind10063()" class="btn-secondary" style="padding: 2px 6px; font-size: 10px;" title="Cerca server personali (Kind 10063)">🔍 Cerca 10063</button>
+                </div>
+                <input type="text" id="blossomServer" value="https://blossom.primal.net">
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                    <label style="margin:0;">Relay URLs (uno per riga)</label>
+                    <button onclick="cercaKind10002()" class="btn-secondary" style="padding: 2px 6px; font-size: 10px;" title="Cerca relay personali (Kind 10002)">🔍 Cerca 10002</button>
+                </div>
+                <textarea id="relays" rows="5">wss://offchain.pub
+wss://relay.primal.net
+</textarea>
+            </div>
+
+            <div class="info-box">
+                💡 <strong>Info:</strong> Usa i pulsanti di ricerca per sincronizzare automaticamente i tuoi relay (Kind 10002) e server Blossom (Kind 10063) dal tuo profilo Nostr.
+            </div>
+        </div>
+
+        <div class="card card-span-2">
+            <div class="card-title">
+                <span>Nuova Pubblicazione Foto</span>
+                <span class="badge">Note Kind 1 & Photo Kind 20 (NIP-68)</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 1rem; flex: 1;">
+                <div>
+                    <label>Seleziona Immagine</label>
+                    <input type="file" id="imageFile" accept="image/*">
+                </div>
+
+                <div>
+                    <label>Titolo / Didascalia</label>
+                    <textarea id="caption" rows="3" placeholder="Scrivi una didascalia per la foto..."></textarea>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button onclick="pubblicaFoto(1)" id="pubBtnKind1" disabled class="btn-publish btn-kind1">
+                    Carica & Pubblica come Kind 1
+                </button>
+                <button onclick="pubblicaFoto(20)" id="pubBtnKind20" disabled class="btn-publish btn-kind20">
+                    Carica & Pubblica come Kind 20 (NIP-68)
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <section class="logs-section">
+        <div class="logs-card">
+            <div class="card-title" style="margin-bottom: 0.75rem;">Log Attività</div>
+            <div id="logs">
+                <div>Pronto. Effettua il login dall'header per iniziare.</div>
+            </div>
+        </div>
+    </section>
+
+    <script type="module">
+        import { initHeader } from './modules/header_not.js';
+        import { NostrSignerManager } from './nostr-signer_manager.js';
+        import { fetchKind10063, parseBlossomServers } from './modules/blossom.js';
+        import { setRelayUrls, publishEventToRelays, fetchKind10002, parseRelayList } from './modules/shared.js';
+
+        function cleanForm() {
+            document.getElementById('imageFile').value = '';
+            document.getElementById('caption').value = '';
+        }    
+
+        const signerManager = new NostrSignerManager();
+
+        function log(msg) {
+            const d = document.getElementById('logs');
+            d.innerHTML += `<div>> ${msg}</div>`;
+            d.scrollTop = d.scrollHeight;
+        }
+
+        async function computeSHA256(file) {
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        window.cercaKind10063 = async function() {
+            if (!signerManager.userPubkey) {
+                alert("Effettua prima il login per cercare i tuoi server Blossom!");
+                return;
+            }
+            const relaysText = document.getElementById('relays').value;
+            const relays = relaysText.split('\n').map(r => r.trim()).filter(r => r);
+
+            log("Ricerca server Blossom personali (Kind 10063)...");
+            const event10063 = await fetchKind10063(signerManager.userPubkey, relays);
+
+            if (event10063) {
+                const userServers = parseBlossomServers(event10063);
+                if (userServers.length > 0) {
+                    document.getElementById('blossomServer').value = userServers[0];
+                    log(`✅ Trovato server Blossom: ${userServers[0]}`);
+                } else {
+                    log("ℹ️ Kind 10063 trovato ma nessun server specificato.");
+                }
+            } else {
+                log("⚠️ Nessun evento Kind 10063 trovato sui relay.");
+            }
+        };
+
+        // Funzione per cercare il Kind 10002 (Relay List)
+        window.cercaKind10002 = async function() {
+            if (!signerManager.userPubkey) {
+                alert("Effettua prima il login per cercare i tuoi relay!");
+                return;
+            }
+            log("Ricerca relay personali (Kind 10002) da wss://purplepag.es...");
+            
+            try {
+                const event10002 = await fetchKind10002(signerManager.userPubkey, "wss://purplepag.es");
+                if (event10002) {
+                    const userRelays = parseRelayList(event10002, 'all');
+                    if (userRelays.length > 0) {
+                        document.getElementById('relays').value = userRelays.join('\n');
+                        log(`✅ Trovati ${userRelays.length} relay personali (Kind 10002).`);
+                    } else {
+                        log("ℹ️ Kind 10002 trovato ma senza relay validi.");
+                    }
+                } else {
+                    log("⚠️ Nessun evento Kind 10002 trovato.");
+                }
+            } catch (err) {
+                log(`❌ Errore ricerca Kind 10002: ${err.message}`);
+            }
+        };
+
+        function abilitaBottoni(stato) {
+            document.getElementById('pubBtnKind1').disabled = !stato;
+            document.getElementById('pubBtnKind20').disabled = !stato;
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            initHeader();
+
+            if (signerManager.userPubkey && signerManager.activeMethod) {
+                abilitaBottoni(true);
+                log(`Sessione attiva trovata (${signerManager.activeMethod}): ${signerManager.userPubkey.substring(0, 8)}...`);
+                await cercaKind10002();
+                await cercaKind10063();
+            }
+        });
+
+        ['btn-nip07', 'btn-nip55', 'btn-nip46'].forEach(id => {
+            document.getElementById(id)?.addEventListener('click', () => {
+                setTimeout(async () => {
+                    if (signerManager.userPubkey) {
+                        abilitaBottoni(true);
+                        log(`Login effettuato con successo.`);
+                        await cercaKind10002();
+                        await cercaKind10063();
+                    }
+                }, 1000);
+            });
+        });
+
+        document.getElementById('btn-logout')?.addEventListener('click', () => {
+            abilitaBottoni(false);
+            log("Logout effettuato.");
+        });
+
+        // --- PROCESSO DI CARICAMENTO E PUBBLICAZIONE MIRATA ---
+        window.pubblicaFoto = async function(kind) {
+            if (!signerManager.userPubkey) {
+                alert("Effettua prima il login dall'header!");
+                return;
+            }
+
+            const fileInput = document.getElementById('imageFile');
+            if (fileInput.files.length === 0) {
+                alert("Seleziona prima un'immagine!");
+                return;
+            }
+            const file = fileInput.files[0];
+            const caption = document.getElementById('caption').value;
+            const blossomServer = document.getElementById('blossomServer').value.replace(/\/$/, "");
+            
+            const relaysText = document.getElementById('relays').value;
+            const relays = relaysText.split('\n').map(r => r.trim()).filter(r => r);
+            setRelayUrls(relays);
+
+            try {
+                log("Calcolo hash SHA-256 dell'immagine...");
+                const fileHash = await computeSHA256(file);
+                log(`Hash SHA-256: ${fileHash.substring(0, 16)}...`);
+
+                // 1. Creazione e firma evento autorizzazione Blossom (Kind 24242)
+                log("Creazione richiesta autorizzazione Blossom (Kind 24242)...");
+                const expiration = Math.floor(Date.now() / 1000) + 300;
+                
+                const unsignedAuthEvent = {
+                    kind: 24242,
+                    created_at: Math.floor(Date.now() / 1000),
+                    tags: [
+                        ["t", "upload"],
+                        ["x", fileHash],
+                        ["expiration", expiration.toString()]
+                    ],
+                    content: "Upload authorization for " + fileHash,
+                    pubkey: signerManager.userPubkey
+                };
+
+                const signedAuthEvent = await signerManager.signEvent(unsignedAuthEvent);
+                if (!signedAuthEvent) return;
+
+                const authHeader = "Nostr " + btoa(JSON.stringify(signedAuthEvent));
+
+                // 2. Upload sul Server Blossom
+                log(`Caricamento sul server Blossom (${blossomServer}/upload)...`);
+                const uploadRes = await fetch(`${blossomServer}/upload`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': authHeader,
+                        'Content-Type': file.type,
+                        'X-SHA-256': fileHash
+                    },
+                    body: file
+                });
+
+                if (!uploadRes.ok) {
+                    throw new Error(`Errore upload Blossom: ${uploadRes.statusText}`);
+                }
+
+                const responseJson = await uploadRes.json();
+                const mediaUrl = responseJson.url || `${blossomServer}/${fileHash}.${file.name.split('.').pop()}`;
+                log(`Upload completato! URL: ${mediaUrl}`);
+
+                let signedEvent;
+
+                // 3. Creazione e firma dell'evento in base al bottone premuto (Kind 1 o Kind 20)
+                if (kind === 1) {
+                    log("Creazione e firma evento Kind 1...");
+                    const unsignedKind1 = {
+                        kind: 1,
+                        created_at: Math.floor(Date.now() / 1000),
+                        tags: [["r", mediaUrl]],
+                        content: `${caption}\n\n${mediaUrl}`,
+                        pubkey: signerManager.userPubkey
+                    };
+                    signedEvent = await signerManager.signEvent(unsignedKind1);
+                } else if (kind === 20) {
+                    log("Creazione e firma evento Kind 20 (NIP-68)...");
+                    const unsignedKind20 = {
+                        kind: 20,
+                        created_at: Math.floor(Date.now() / 1000),
+                        tags: [
+                            ["title", caption || "Immagine Nostr"],
+                            ["m", file.type],
+                            ["x", fileHash],
+                            ["imeta", `url ${mediaUrl}`, `m ${file.type}`, `x ${fileHash}`, `size ${file.size}`]
+                        ],
+                        content: caption,
+                        pubkey: signerManager.userPubkey
+                    };
+                    signedEvent = await signerManager.signEvent(unsignedKind20);
+                }
+
+                if (!signedEvent) return;
+
+                // 4. Invio ai Relay
+                log(`Invio evento Kind ${kind} ai relay configurati...`);
+                const res = await publishEventToRelays(signedEvent, relays);
+                res.forEach(r => log(`[Relay: ${r.relay}] Kind ${kind} -> ${r.success ? '✅ OK' : '❌ ' + r.message}`));
+
+                log(`🎉 Finito! Foto pubblicata con successo come Kind ${kind}.`);
+                cleanForm();
+
+            } catch (err) {
+                log(`❌ Errore: ${err.message}`);
+                console.error(err);
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Health Dashboard</title>
+    <link rel="stylesheet" href="./style_theme.css">
+    <link rel="stylesheet" href="./header_layout.css">
+    <script src="./theme_one.js" defer></script>
+</head>
+<body>
+
+    <header class="app-header">
+        <a href="../index.html" class="btn">Back to Index</a>
+        <div>
+            <h1 style="margin: 0; font-size: 1.5rem;">Dashboard Monitoraggio Funzioni</h1>
+            <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
+                Panoramica in tempo reale dello stato dei relay Nostr
+            </p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; position: relative;">
+            <a href="setting_theme.html" class="btn" style="padding: 10px 24px;">Setting</a>
+        </div>
+    </header>
+
+    <div style="display: flex; align-items: center; gap: 8px; position: relative; margin-bottom: 12px;">
+        <button id="check-btn" type="button" style="padding: 10px 24px; cursor: pointer;">
+            Aggiorna Stato Relay
+        </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 15px;">
+        <div class="card">
+            <span style="font-size: 0.75rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Funzioni Totali</span>
+            <p id="total-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: var(--text-main);">0</p>
+        </div>
+        <div class="card">
+            <span style="font-size: 0.75rem; font-weight: bold; color: #10b981; text-transform: uppercase;">Funzionanti (OK)</span>
+            <p id="ok-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: #10b981;">0</p>
+        </div>
+        <div class="card">
+            <span style="font-size: 0.75rem; font-weight: bold; color: #f43f5e; text-transform: uppercase;">Critiche / Fallite</span>
+            <p id="error-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: #f43f5e;">0</p>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="margin: 0;">Stato dei Moduli / Funzioni (Ordinati per Latenza)</h3>
+        </div>
+
+        <div class="table-container">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Nome Funzione / Relay</th>
+                        <th>Categoria</th>
+                        <th>Stato</th>
+                        <th>Ultimo Test</th>
+                        <th>Dettagli / Messaggio</th>
+                    </tr>
+                </thead>
+                <tbody id="functions-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script type="module">
+        import { renderTable, checkFunctions } from './config_status.js';
+
+        const initialData = [
+            { name: "relay.damus.io", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
+            { name: "nostr.mom", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
+            { name: "nos.lol", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
+            { name: "relay.snort.social", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" }
+        ];
+
+        renderTable(initialData);
+
+        const checkButton = document.getElementById('check-btn');
+        if (checkButton) {
+            checkButton.addEventListener('click', async () => {
+                checkButton.disabled = true;
+                try {
+                    await checkFunctions();
+                } finally {
+                    checkButton.disabled = false;
+                }
+            });
+        }
+    </script>
+</body>
+</html>

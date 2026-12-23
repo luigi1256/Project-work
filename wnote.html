@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Studio - Note</title>
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <link rel="stylesheet" href="./theme/header_layout.css">
+  <script src="./theme/theme_one.js"></script>          
+</head>
+<body> 
+
+<header class="app-header">
+  <div class="header-left">
+    <a href="index.html"><span class="brand">✍️ Publisher Studio</span></a>
+    <nav class="main-nav">
+      <a href="article.html" class="nav-link"><button class="nav-btn">📰 Article</button></a>
+      <a href="wnote.html" class="nav-link"><button class="nav-btn active">📝 Note</button></a>
+      <a href="highlight.html" class="nav-link"><button class="nav-btn">🖍 Highlight</button></a>
+      <a href="comment.html" class="nav-link"><button class="nav-btn">💬 Comment</button></a>
+      <a href="Notuser.html" class="nav-link"><button class="nav-btn notif-btn">🔔 Notification</button></a>
+    </nav>
+  </div>
+
+  <div class="header-right">                                                                             
+    <div id="user-status" class="status-indicator">🔐 Not Connected</div>                                
+    <div class="signer-wrapper">                                                                         
+      <button id="btn-connect-menu" class="primary">Connect ▼</button>                                   
+      <div id="signer-menu-box" class="signer-menu-box" style="display: none;">                          
+        <button id="btn-nip07" class="signer-menu-btn">🔌 Extension (NIP-07)</button>                    
+        <button id="btn-nip55" class="signer-menu-btn">📱 Android Amber (NIP-55)</button>                
+        <button id="btn-nip46" class="signer-menu-btn">🌐 NostrConnect (NIP-46)</button>                 
+        <button id="btn-logout" class="signer-menu-btn logout" style="display: none;">🚪 Log out</button>
+      </div>                                                                                             
+    </div>                                                                                                 
+  </div>                                                                                                 
+
+</header>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+                                                                                                                      
+<div id="qr-box" class="qr-modal" style="display: none;">
+  <div class="qr-header">
+    <p id="qr-instruction" class="qr-text">Scan with phone...</p>
+    <button id="btn-close-qr" class="qr-close-btn">✕</button>
+  </div>
+  <div id="qrcode" class="qr-code"></div>
+</div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                    
+<main class="app-container">
+  
+  <aside class="left-panel card">
+    <div class="kind-badge">📝 Event Kind 1 &bull; Short Text Note</div>
+    
+    <label>💬 Note Text</label>
+    <textarea id="note-content" rows="10" placeholder="What's happening?"></textarea>
+
+    <div style="display: flex; gap: 8px; margin-top: 10px;">
+      <button id="btn-sign" class="primary" style="flex: 1; margin: 0;">⚡ Sign</button>
+      <button id="btn-publish" disabled class="publish" style="flex: 1; margin: 0;">🚀 Publish</button>
+    </div>
+    
+    <h4 style="margin: 15px 0 5px 0; font-size: 0.9em;">📤 JSON Output</h4>
+    <pre id="output" style="background: #121212; padding: 6px; font-size: 0.7em; max-height: 120px; overflow-y: auto; border-radius: 4px;">// Unsigned event</pre>
+  </aside>
+
+  <aside class="right-sidebar card" style="display: flex; flex-direction: column; gap: 10px; overflow-y: auto;">
+    <div style="border-top: 2px solid #3b82f6; padding-top: 4px;">
+      <h4 style="margin: 0 0 8px 0; font-size: 0.9em;">⚙️ Relay Configuration</h4>
+      <textarea id="relay-urls" rows="3" style="width: 100%; font-size: 0.8em; border-radius: 4px; padding: 6px;">wss://relay.damus.io
+wss://nos.lol</textarea>
+    </div> 
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+      <h4 style="margin: 0; font-size: 0.9em;">🌐 User Relays</h4>
+      <button id="fetch-nip65-btn" title="Import Kind 10002 event" style="font-size: 0.9em; padding: 4px 6px; border-radius: 4px; cursor: pointer;">
+        🔄 User NIP-65
+      </button>
+    </div>
+
+    <div id="relay-container" style="font-size: 1em;"></div>
+
+    <div style="display: flex; gap: 6px;">
+      <input id="new-relay" placeholder="wss://relay.example.com" style="flex: 1; font-size: 0.8em; padding: 4px 8px; border-radius: 4px; ">
+      <button id="add-relay-btn" style="width: auto; padding: 2px 10px; cursor: pointer; border-radius: 4px;">➕</button>
+    </div> 
+
+    <hr style="border: 0; border-top: 1px solid #333; margin: 4px 0;">
+
+    <div style="background: #1a1a24; padding: 8px; border-radius: 6px; border: 1px solid #2d2b3a;">
+      <div style="font-size: 1em; font-weight: bold; margin-bottom: 6px;">
+        🔍 Relay Discovery (Scan Kind 10002)
+      </div>
+      
+      <div style="display: flex; gap: 6px;">
+        <input id="bootstrap-relay" value="wss://indexer.coracle.social/" placeholder="wss://sorgente.com" style="flex: 1; font-size: 0.9em; padding: 4px 6px; border-radius: 4px;">
+        <button id="discover-relays-btn" style="width: auto; padding: 2px 8px; font-size: 0.9em; font-weight: bold; cursor: pointer; border: none; border-radius: 4px;">Scan</button>
+      </div>
+      <div id="discovery-results" style="display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto;">
+       <div style="font-size: 0.9em; text-align: center; padding: 4px;">                    
+        Click "Scan" to extract the most used relays on this server.                            
+       </div>                                    
+    </div>
+    </div>
+  </aside>
+
+</main>
+
+<script type="module">
+  import { publishEventToRelays, discoverRelaysFromRelay, fetchKind10002, parseRelayList, relayUrls, setRelayUrls, renderDiscoveryResults} from './modules/shared.js';
+  import { NostrSignerManager } from './nostr-signer_manager.js';
+  import { discovery_relay,set_relay_nip65,updateRelayUI } from './modules/notifications.js'; 
+  import { initHeader } from './modules/header_not.js';  
+  import { nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+
+
+  const contentField = document.getElementById('note-content');
+  const outputElement = document.getElementById('output');
+  const btnSign = document.getElementById('btn-sign');
+  let signedEvent = null;
+  const signerManager = new NostrSignerManager();                
+  const btnPublish = document.getElementById('btn-publish');
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    initHeader()             
+    set_relay_nip65();       
+    discovery_relay();       
+    updateRelayUI(relayUrls);
+  });
+
+  const addRelayBtn = document.getElementById('add-relay-btn');
+  const newRelayInput = document.getElementById('new-relay');
+  if (addRelayBtn && newRelayInput) {
+    addRelayBtn.addEventListener('click', () => {
+      const url = newRelayInput.value.trim();
+      if (!url) return;
+      if (!url.startsWith('wss://') && !url.startsWith('ws://')) {
+        alert("The relay URL must start with wss:// o ws://");
+        return;
+      }
+      if (!relayUrls.includes(url)) {
+        relayUrls.push(url);
+        if (typeof setRelayUrls === 'function') setRelayUrls(relayUrls);
+        updateRelayUI(relayUrls);
+
+        const relayTextArea = document.getElementById('relay-urls');
+        if (relayTextArea) {
+          relayTextArea.value = relayUrls.join('\n');
+        }
+
+        newRelayInput.value = '';
+        alert(`Relay ${url} added successfully!`);
+      } else {
+        alert("This relay is already on the list..");
+      }
+    });
+  }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+  function parseContentAndBuildTags(content) {
+    const tags = [];
+
+    const hashtagRegex = /#([a-zA-Z0-9_]+)/g;
+    let match;
+    while ((match = hashtagRegex.exec(content)) !== null) {
+      const hashtag = match[1];
+      if (!tags.some(t => t[0] === 't' && t[1] === hashtag)) {
+        tags.push(['t', hashtag]);
+      }
+    }
+
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    while ((match = urlRegex.exec(content)) !== null) {
+      const url = match[1];
+      if (!tags.some(t => t[0] === 'r' && t[1] === url)) {
+        tags.push(['r', url]);
+      }
+    }
+
+    const noteIdRegex = /\b([0-9a-f]{64}|note1[ac-hj-np-z0-9]{38,})\b/g;
+while ((match = noteIdRegex.exec(content)) !== null) {
+  let eventId = match[1];
+  if (eventId.startsWith('note1')) {
+    try {
+      const dec = nip19.decode(eventId);
+      if (dec.type === 'note') eventId = dec.data;
+      else continue;
+    } catch { continue; }
+  }
+  if (!tags.some(t => t[0] === 'q' && t[1] === eventId)) {
+    tags.push(['q', eventId, relayUrls[0] || '']);
+  }
+}
+
+    return tags;
+  }
+
+function createnote() {
+    const contentField = document.getElementById('note-content');  
+    const content = contentField.value.trim();                       
+    if (!content) {                                                
+      alert("Write something in the note!");                          
+      return;                                                      
+    }                                                                
+    const extractedTags = parseContentAndBuildTags(content);       
+    const noteEvent = {                                              
+      kind: 1,                                                     
+      content: content,                                              
+      tags: extractedTags,
+      created_at: Math.floor(Date.now() / 1000)                                          
+    };                                                               
+    const outputElement = document.getElementById('output');       
+    if (outputElement) {                                             
+      outputElement.textContent = JSON.stringify(noteEvent, null, 2);
+    }                                                                                             
+
+return noteEvent;        
+};                                                              
+
+  btnSign.addEventListener('click', async () => {
+    btnSign.disabled = true;
+    try {
+      const unsignedEvent = createnote();
+      if (!unsignedEvent) return;
+
+      signedEvent = await signerManager.signEvent(unsignedEvent);
+      if (signedEvent) {
+        if (outputElement) {
+          outputElement.textContent = JSON.stringify(signedEvent, null, 2);
+        }
+        btnSign.classList.remove('active');
+        btnPublish.disabled = false;
+        alert("Note signed locally successfully!");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Signature error");
+    } finally {
+      btnSign.disabled = false;
+    }
+  });
+
+  btnPublish.addEventListener('click', async () => {
+    if (!signedEvent) {
+      alert("No signed events to send.");
+      return;
+    }
+
+    btnPublish.disabled = true;
+    try {
+      const results = await publishEventToRelays(signedEvent);
+      const successCount = results.filter(r => r.success).length;
+
+      if (successCount > 0) {
+        alert(`Note successfully published on ${successCount} relay!`);
+        if (contentField) contentField.value = '';
+        if (outputElement) outputElement.textContent = "// Unsigned event";
+        signedEvent = null;
+        btnPublish.disabled = true;
+      } else {
+        alert("No relay accepted. Check the console.");
+        btnPublish.disabled = false;
+      }
+    } catch (err) {
+      console.error("Error publishing:", err);
+      alert("Relay connection error.");
+      btnPublish.disabled = false;
+    }
+  });
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+    </script>
+</body>
+</html>

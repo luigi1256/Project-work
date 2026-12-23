@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setting - Dashboard</title>
+    <link rel="stylesheet" href="./style_theme.css">
+    <style>
+        #settingsForm {
+            min-width: 0;
+            max-width: 360px;
+            margin: 0 auto;
+        }
+
+        #settingsForm select {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <h2>Settings Panel</h2>
+        <div id="toast" class="toast-notification hidden" role="status" aria-live="polite">Settings saved successfully!</div>
+        <a href="../index.html" class="btn">Publisher Studio</a>
+        <a href="relay_dashboard.html" class="btn" style="padding: 10px 24px;">Relay dashboard</a>
+    </header>
+
+    <div class="card" style="margin-top: 0; max-width: 400px;">
+        <div style="display: flex; flex-direction: column; width: 100%;">
+            <form id="settingsForm">
+                <label for="settingTheme">Seleziona Tema:</label>
+                <select id="settingTheme">
+                    <option value="theme-dark">Dark Mode 🌙 (Default)</option>
+                    <option value="theme-light">Light Mode ☀️</option>
+                    <option value="theme-forest">Forest Green 🌲</option>
+                    <option value="theme-pastel">Pastello Soft 🌸</option>
+                    <option value="theme-pastel-mint">Pastello Menta 🍃</option>
+                    <option value="theme-classic">Classic Solarized 📜</option>
+                </select>
+
+                <label for="settingFont">Stile Font:</label>
+                <select id="settingFont">
+                    <option value="monospace">Monospace (Default)</option>
+                    <option value="sans-serif">Sans-Serif</option>
+                    <option value="serif">Serif</option>
+                </select>
+
+                <label for="settingFontSize">Dimensione Testo:</label>
+                <select id="settingFontSize">
+                    <option value="12px">12px</option>
+                    <option value="13px">13px</option>
+                    <option value="14px" selected>14px</option>
+                    <option value="15px">15px</option>
+                    <option value="16px">16px</option>
+                </select>
+
+                <button type="submit" class="primary" style="margin-top: 20px;">Save Settings</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const THEMES = [
+            'theme-dark',
+            'theme-light',
+            'theme-forest',
+            'theme-pastel',
+            'theme-pastel-mint',
+            'theme-classic'
+        ];
+
+        function readSavedSettings() {
+            const saved = localStorage.getItem('appSettings');
+            if (!saved) return null;
+            try {
+                return JSON.parse(saved);
+            } catch (e) {
+                console.warn('appSettings illeggibile:', e);
+                return null;
+            }
+        }
+
+        function call_theme() {
+            const s = readSavedSettings();
+            if (!s) return;
+
+            const r = document.documentElement;
+            if (s.font) r.style.setProperty('--main-font', s.font);
+            if (s.fontSize) r.style.setProperty('--font-size-base', s.fontSize);
+
+            document.body.classList.remove(...THEMES);
+            if (s.theme) {
+                document.body.classList.add(s.theme);
+            }
+        }
+
+        const current = readSavedSettings();
+        if (current) {
+            if (current.theme) document.getElementById('settingTheme').value = current.theme;
+            if (current.font) document.getElementById('settingFont').value = current.font;
+            if (current.fontSize) document.getElementById('settingFontSize').value = current.fontSize;
+        }
+
+        call_theme();
+
+        document.getElementById('settingsForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const newSettings = {
+                theme: document.getElementById('settingTheme').value,
+                font: document.getElementById('settingFont').value,
+                fontSize: document.getElementById('settingFontSize').value
+            };
+
+            localStorage.setItem('appSettings', JSON.stringify(newSettings));
+            call_theme();
+            showToast('Saved Settings!');
+        });
+
+        let toastTimer = null;
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('show');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+                toast.classList.add('hidden');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>

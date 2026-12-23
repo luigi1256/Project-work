@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Studio -Highlights</title>
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <link rel="stylesheet" href="./theme/header_layout.css">
+
+  <script src="./theme/theme_one.js"></script>          
+
+<style>
+  .left-panel {
+    width: 220px;      
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .sub-section {
+    background: var(--bg-header);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .canvas-area {
+    flex: 1;               
+    background: var(--bg-main);
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+    position: relative;
+    overflow-y: auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); 
+    gap: 14px;
+    align-content: start;
+  }
+
+  .highlight-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-input);
+    border-left: 4px solid var(--accent-color);
+    border-radius: 6px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+
+  .right-panel {
+    width: 320px;      
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+
+
+  /* --- RESPONSIVE MOBILE --- */
+  @media (max-width: 900px) {
+    .app-container {
+      flex-direction: column !important;
+    }
+    .left-panel, .right-panel {
+      min-width: 0 !important;
+      width: 100% !important;
+      height: auto !important;
+    }
+  }
+
+
+  .kind-badge {
+    background: var(--kind-badge-bg);
+    color: var(--accent-color);
+    border: 1px solid var(--kind-badge-border);
+  }
+
+@media (min-width: 901px) {
+  .app-container {
+    display: grid;
+    grid-template-columns: 240px 1fr 320px;
+  }
+}
+
+#main-container.sidebar-left-closed {
+  grid-template-columns: 0px 1fr 320px !important;
+}
+.left-panel.sidebar-left-closed {
+  display: none;
+}
+
+#main-container.sidebar-right-closed {
+  grid-template-columns: 240px 1fr 0px !important;
+}
+.right-panel.sidebar-right-closed {
+  display: none;
+}
+
+
+</style>  
+
+</head>
+<body> 
+
+<header class="app-header">
+  <div class="header-left">
+    <a href="index.html"><span class="brand">✍️ Publisher Studio</span></a>
+    <nav class="main-nav">
+      <a href="article.html" class="nav-link"><button class="nav-btn">📰 Article</button></a>
+      <a href="wnote.html" class="nav-link"><button class="nav-btn">📝 Note</button></a>
+      <a href="highlight.html" class="nav-link"><button class="nav-btn active">🖍 Highlight</button></a>
+      <a href="comment.html" class="nav-link"><button class="nav-btn">💬 Comment</button></a>
+    </nav>
+  </div>
+
+  <div class="header-right">                                                                               
+    <div id="user-status" class="status-indicator">🔐 Not Connected</div>                                  
+    <div class="signer-wrapper">                                                                           
+      <button id="btn-connect-menu" class="primary">Connect ▼</button>                                     
+      <div id="signer-menu-box" class="signer-menu-box" style="display: none;">                            
+        <button id="btn-nip07" class="signer-menu-btn">🔌 Extension (NIP-07)</button>                      
+        <button id="btn-nip55" class="signer-menu-btn">📱 Android Amber (NIP-55)</button>                  
+        <button id="btn-nip46" class="signer-menu-btn">🌐 NostrConnect (NIP-46)</button>                   
+        <button id="btn-logout" class="signer-menu-btn logout" style="display: none;">🚪 Log out</button>  
+      </div>                                                                                               
+    </div>                                                                                                 
+  </div>                                                                                                   
+</header>
+
+<div id="qr-box" class="qr-modal" style="display: none;">
+  <div class="qr-header">
+    <p id="qr-instruction" class="qr-text">Scan with the phone...</p>
+    <button id="btn-close-qr" class="qr-close-btn">✕</button>
+  </div>
+  <div id="qrcode" class="qr-code"></div>
+</div>
+
+                                                                                                                          
+<main id="main-container" class="app-container">
+  
+  <aside class="left-panel">
+    
+    <div class="sub-section">
+      <div class="kind-badge" style="margin:0;">🖍 New Highlight (Kind 9802)</div>
+      
+      <label style="font-size: 0.75em;">✂️ Highlighted Text</label>
+      <textarea id="hl-text" rows="3" placeholder="The passage cited..." style="width: 100%; box-sizing: border-box; border-radius: 4px; padding: 6px;"></textarea>
+      
+      <label style="font-size: 0.75em; margin-top: 6px; display: block;">🧠 Postscript</label>
+      <input type="text" id="hl-context" placeholder="Your thoughts..." style="width: 100%; box-sizing: border-box; border-radius: 4px; padding: 6px;">
+      
+      <label style="font-size: 0.75em; margin-top: 6px; display: block;">🔗 URL Source</label>
+      <input type="url" id="hl-source" placeholder="https://..." style="width: 100%; box-sizing: border-box; border-radius: 4px; padding: 6px;">
+
+      <button id="btn-create-hl" class="primary" style="margin-top: 8px; font-size: 0.85em; width: 100%;">⚡ Sign & Publish Highlight</button>
+    </div>
+
+    
+    <div class="sub-section" style="flex: 1; margin-top: 10px;">
+      <div class="kind-badge" style="margin:0;">🌐 View Feed</div>
+      
+      <label style="font-size: 0.75em; margin-top: 6px; display: block;">👤 Add an npub (Opzional)</label>
+      <input type="text" id="filter-npub" placeholder="npub1... (leave blank for all)" style="width: 100%; box-sizing: border-box; border-radius: 4px; padding: 6px;">
+      
+      <button id="btn-load-feed" class="primary" style="margin-top: 8px; font-size: 0.85em; width: 100%;">📡 Load Feed into Canvas</button>
+    </div>
+
+  </aside>
+
+  <section class="canvas-area" id="highlights-container">
+    <div style="grid-column: 1 / -1; text-align: center; margin-top: 40px;">
+      <p>Click "Load Feed into Canvas" to populate the board with highlights from the network</p>
+    </div>
+  </section>
+
+  <aside class="right-panel card">
+    <div class="kind-badge" style="margin:0;">⚙️ Studio Config</div>
+    
+    <div style="font-size: 0.8em; padding: 8px; border-radius: 4px;">
+      <strong>Info:</strong> This panel manages the active relays and the studio's global configs.
+    
+
+    <label style="font-size: 0.8em; margin-top: 6px; display: block;">📡 Relay defaults</label>
+    <textarea id="relay-urls" rows=4 class="custom-scroll-box" style="font-size: 1em; max-height: 120px;">wss://relay.damus.io
+wss://nos.lol</textarea>
+      </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+      <h4 style="margin: 0;">🌐 User Relays</h4>
+      <button id="fetch-nip65-btn" title="Importa il tuo evento Kind 10002" style="font-size: 0.7em; padding: 3px 6px; color: #fff; border-radius: 4px; cursor: pointer;">
+        🔄 User NIP-65
+      </button>
+    </div>
+    
+    <div id="relay-container"></div>
+    
+    <div style="display: flex; gap: 6px; margin-top: 4px;">
+      <input id="new-relay" placeholder="wss://relay.example.com" style="flex: 1; font-size: 0.8em; padding: 4px 8px; border-radius: 4px; ">
+      <button id="add-relay-btn" style="width: auto; padding: 2px 10px; cursor: pointer; border-radius: 4px;">➕</button>
+    </div> 
+
+    <hr style="border: 0; border-top: 1px solid #333; margin: 8px 0;">
+    
+    <div style="padding: 8px; border-radius: 6px;">
+      <div style="font-size: 0.8em; font-weight: bold; margin-bottom: 6px;">
+        🔍 Relay Discovery (Scan Kind 10002)
+      </div>
+
+      <div style="display: flex; gap: 6px;">
+        <input id="bootstrap-relay" value="wss://indexer.coracle.social/" placeholder="wss://sorgente.com" style="flex: 1; font-size: 0.75em; padding: 4px 6px; border-radius: 4px;">
+        <button id="discover-relays-btn" style="width: auto; padding: 2px 8px; font-size: 0.75em; font-weight: bold; cursor: pointer; border: none; border-radius: 4px;">Scan</button>
+      </div> 
+
+      <div id="discovery-results" style="display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; margin-top: 6px;">
+        <div style="font-size: 0.7em; text-align: center; padding: 4px;">Click "Scan" to add the relays.</div>
+      </div>
+    </div> 
+    <h4 style="margin: 10px 0 4px 0; font-size: 0.85em;">📤 Last Event JSON</h4>
+    <pre id="output" class="custom-scroll-box" style="font-size: 0.7em; max-height: 120px;">// Unsigned event</pre>
+    
+    
+  </aside>
+
+</main>
+
+<script type="module">
+  import { publishEventToRelays, setRelayUrls, relayUrls, discoverRelaysFromRelay, renderDiscoveryResults, parseRelayList, fetchKind10002} from './modules/shared.js';
+  import { NostrSignerManager } from './nostr-signer_manager.js';
+  import { discovery_relay,set_relay_nip65,updateRelayUI,escapeHtml } from './modules/notifications.js'; 
+  import { initHeader } from './modules/header_not.js';                                       
+  const signerManager = new NostrSignerManager();                
+                          
+  window.addEventListener('DOMContentLoaded', () => {
+    initHeader()                                     
+    set_relay_nip65();                               
+    discovery_relay();                               
+    updateRelayUI(relayUrls); 
+  });                         
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+  const addRelayBtn = document.getElementById('add-relay-btn');
+  const newRelayInput = document.getElementById('new-relay');
+  if (addRelayBtn && newRelayInput) {
+    addRelayBtn.addEventListener('click', () => {
+      const url = newRelayInput.value.trim();
+      if (!url) return;
+      if (!url.startsWith('wss://') && !url.startsWith('ws://')) {
+        alert("L'URL del relay deve iniziare con wss:// o ws://");
+        return;
+      }
+      if (!relayUrls.includes(url)) {
+        relayUrls.push(url);
+        if (typeof setRelayUrls === 'function') setRelayUrls(relayUrls);
+        updateRelayUI(relayUrls);
+
+        const relayTextArea = document.getElementById('relay-urls');
+        if (relayTextArea) {
+          relayTextArea.value = relayUrls.join('\n');
+        }
+
+        newRelayInput.value = '';
+        alert(`Relay ${url} aggiunto con successo!`);
+      } else {
+        alert("Questo relay è già presente nella lista.");
+      }
+    });
+  }
+                                                                                                                                                                                                                                                                                                                                                                                       
+async function createAndPublishHighlight() {
+  const text = document.getElementById('hl-text').value.trim();
+  const context = document.getElementById('hl-context').value.trim();
+  const source = document.getElementById('hl-source').value.trim();
+  
+  if (!text) {
+    alert("Inserisci il testo evidenziato!");
+    return null; 
+  }
+  
+  const tags = [];
+  if (source) tags.push(['r', source]);
+  if (context) tags.push(['context', context]);
+  
+  const eventObj = {
+    kind: 9802,
+    content: text,
+    tags: tags
+  };
+  
+  updateRelaysFromUI();
+  const signedEventObject = await signerManager.signEvent(eventObj);
+  
+  if (signedEventObject) {
+    publishEventToRelays(signedEventObject);
+    return signedEventObject;
+  }
+  
+  return null;
+}
+
+
+document.getElementById('btn-create-hl').addEventListener('click', async () => {
+    try{ 
+      let see= await createAndPublishHighlight();
+    } catch (err) {
+        console.error("Errore durante la creazione dell'highlight:", err);
+        alert("Errore imprevisto durante l'invio.");
+    } 
+});
+
+const authorCounts = {};  
+const eventsFound = [];
+
+// Funzione helper per validare e pulire gli URL (definita una sola volta)
+function safeUrl(url) {
+    try {
+        const u = new URL(url);
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? url : '#';
+    } catch { 
+        return '#'; 
+    }
+}
+
+// Decodificatore da npub a hex (bech32) per il filtro corretto
+function npubToHex(npub) {
+    if (!/^npub1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]+$/.test(npub)) return null;
+    const cs = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+    let acc = 0, bits = 0, out = [], vals = npub.slice(6).split('').map(c => cs.indexOf(c));
+    for (const v of vals.slice(0, -6)) {
+        acc = (acc << 5) | v; bits += 5;
+        while (bits >= 8) out.push((acc >> (bits -= 8)) & 0xff);
+    }
+    return out.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+document.getElementById('btn-load-feed').addEventListener('click', async () => {
+    const container = document.getElementById('highlights-container');
+    container.innerHTML = '<p style="grid-column: 1 / -1; text-align: center;"> loading... just a moment...</p>';
+
+    updateRelaysFromUI();
+    const filterNpub = document.getElementById('filter-npub').value.trim();
+    let filterHex = filterNpub ? (npubToHex(filterNpub) || filterNpub.toLowerCase()) : null;
+
+    const maxPerAuthor = 5;
+    const authorCounts = {}; // Spostato fuori per tracciare il limite globalmente su tutti i relay
+
+    const fetchFromRelay = (url) => {
+        return new Promise((resolve) => {
+            const events = [];
+            let isResolved = false;
+
+            const finish = () => {
+                if (!isResolved) {
+                    isResolved = true;
+                    resolve(events);
+                }
+            };
+
+            try {
+                const ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    const subId = "sub_" + Math.random().toString(36).substring(2, 7);
+                    ws.send(JSON.stringify(["REQ", subId, { kinds: [9802], limit: 30 }]));
+                };
+
+                ws.onmessage = (msg) => {
+                    try {
+                        const data = JSON.parse(msg.data);
+                        if (data[0] === "EVENT" && data[2]) {
+                            const ev = data[2];
+                            const hasSource = ev.tags.some(t => ['r', 'a', 'e'].includes(t[0]));
+                            if (!hasSource) return;
+
+                            // Filtro per npub (convertito in hex)
+                            if (filterHex && !ev.pubkey.includes(filterHex)) return;
+
+                            if (!authorCounts[ev.pubkey]) authorCounts[ev.pubkey] = 0;
+
+                            if (authorCounts[ev.pubkey] < maxPerAuthor) {
+                                authorCounts[ev.pubkey]++;
+                                events.push(ev);
+                            }
+                        } else if (data[0] === "EOSE") {
+                            ws.close();
+                            finish();
+                        }
+                    } catch (e) {
+                        console.error(e);
+                    }
+                };
+
+                ws.onerror = () => {
+                    ws.close();
+                    finish();
+                };
+
+                setTimeout(() => {
+                    ws.close();
+                    finish();
+                }, 3000);
+
+            } catch (err) {
+                console.error(err);
+                finish();
+            }
+        });
+    };
+
+    // Interrogazione in parallelo di tutti i relay
+    const relayPromises = relayUrls.map(url => fetchFromRelay(url));
+    const results = await Promise.all(relayPromises);
+
+    let eventsFound = results.flat();
+
+    // Dedup basato sull'id dell'evento Nostr
+    const uniqueEventsMap = new Map();
+    eventsFound.forEach(ev => uniqueEventsMap.set(ev.id, ev));
+    eventsFound = Array.from(uniqueEventsMap.values());
+
+    if (eventsFound.length === 0) {
+        container.innerHTML = '<p style="grid-column: 1 / -1; text-align: center;">No highlights found.</p>';
+        return;
+    }
+
+    container.innerHTML = '';
+    eventsFound.sort((a, b) => b.created_at - a.created_at);
+    
+    eventsFound.forEach(ev => {
+        const rTag = ev.tags.find(t => t[0] === 'r');
+        const aTag = ev.tags.find(t => t[0] === 'a');
+        const eTag = ev.tags.find(t => t[0] === 'e');
+
+        let sourceUrl = '#';
+        let sourceLabel = '🔗 Fonte &rarr;';
+
+        if (rTag && rTag[1]) {
+            sourceUrl = rTag[1];
+            sourceLabel = '🔗 Source Web &rarr;';
+        } else if (aTag && aTag[1]) {
+            const parts = aTag[1].split(':');
+            const kind = parts[0];
+            sourceLabel = `Event kind ${kind}`;
+            if (eTag && eTag[1]) {
+                sourceUrl = `https://project-lost.netlify.app/modfile.html?id=${eTag[1]}`;
+            }
+            if (kind === '30023') {            
+                sourceLabel = '📝 Article &rarr;';
+            } 
+        } else if (eTag && eTag[1]) {
+            sourceUrl = `https://project-lost.netlify.app/note.html?id=${eTag[1]}`;
+            sourceLabel = '💬 Note &rarr;';
+        }
+        
+        const contextTag = ev.tags.find(t => t[0] === 'context' || t[0] === 'alt');
+        const contextText = contextTag ? contextTag[1] : null;
+
+        const card = document.createElement('div');
+        card.className = 'highlight-card';
+
+        card.innerHTML = `
+            <div style="font-size: 0.7em; display: flex; justify-content: space-between;">
+              <code>${escapeHtml(ev.pubkey.substring(0, 8))}...</code>
+              <span>${new Date(ev.created_at * 1000).toLocaleDateString()}</span>
+            </div>
+            <blockquote style="margin: 0; padding-left: 6px; border-left: 2px solid var(--border-color); font-style: italic; font-size: 0.85em;">
+              "${escapeHtml(ev.content)}"
+            </blockquote>
+            ${contextText ? `<div style="padding: 4px; border-radius: 4px; background: var(--user-item-bg);">💡 ${escapeHtml(contextText)}</div>` : ''}
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; font-size: 0.75em;">
+              ${sourceUrl !== '#' ? `<a href="${safeUrl(sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-color);">${escapeHtml(sourceLabel)}</a>` : '<span></span>'}
+              <a href="comment.html?id=${escapeHtml(ev.id)}" style="border: 1px solid var(--border-color); padding: 3px 8px; border-radius: 4px; text-decoration: none; color: var(--text-main); background: var(--bg-input); cursor: pointer;">
+                💬 Comment
+              </a>
+            </div>    
+        `;
+
+        container.appendChild(card);
+    });
+});
+
+
+  function updateRelaysFromUI() {
+    const relays = document.getElementById('relay-urls').value.split('\n').map(u => u.trim()).filter(Boolean);
+    if (relays.length > 0) setRelayUrls(relays);
+  }
+
+    
+</script>
+
+</body>
+</html>

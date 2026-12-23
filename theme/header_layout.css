@@ -1,0 +1,203 @@
+                          
+  .chat-history {                              
+    background: var(--bg-input);               
+    padding: 8px;                              
+    border-radius: 4px;                        
+    overflow-y: auto;                          
+    flex: 1;                                   
+  }                                            
+                                               
+  .chat-message {                              
+    margin-bottom: 6px;                        
+    padding: 6px 8px;                          
+    border-radius: 4px;                        
+    font-size: 0.85em;                         
+  }                                            
+                                               
+  .chat-message.user {                         
+    background: var(--user-item-bg);           
+    border: 1px solid var(--border-color);     
+  }                                            
+                                               
+  .chat-message .time {                        
+    font-size: 0.8em;                          
+    color: var(--text-muted);                  
+  }                                            
+                                               
+  .chat-message .content {                     
+    font-size: 1em;                            
+    color: var(--text-main);                   
+  }                                            
+                                               
+                                               
+  .app-header {                                
+  display: flex;                               
+  justify-content: space-between;              
+  align-items: center;                         
+  padding: 10px 15px;                          
+  background: var(--bg-header);                
+  border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;                             
+  gap: 10px;                                   
+}                                              
+                                               
+                                               
+.header-left {                                 
+  display: flex;                               
+  align-items: center;                         
+  gap: 12px;                                   
+  flex-wrap: wrap;                             
+}                                              
+                                               
+                                               
+.icon-btn {                                    
+  padding: 4px 8px;                            
+  font-size: 0.8em;                            
+  background: var(--bg-input);                 
+  border: 1px solid var(--border-input);       
+  color: var(--text-main);                     
+  border-radius: 4px;                          
+  cursor: pointer;                             
+}                                              
+                                               
+                                               
+.brand {                                       
+  font-weight: bold;                           
+  color: var(--text-heading);                  
+}                                              
+                                               
+                                               
+.main-nav {                                    
+  display: flex;                               
+  gap: 6px;                                    
+  flex-wrap: wrap;                             
+}                                              
+                                               
+                                               
+.nav-btn {                                     
+  padding: 6px 8px;                            
+  font-size: 0.8em;                            
+  margin: 0;                                   
+  background: var(--bg-input);                 
+  color: var(--text-muted);                    
+  border: 1px solid var(--border-color);       
+  border-radius: 4px;                          
+  cursor: pointer;                             
+}                                              
+                                               
+                                               
+.nav-btn.active {                              
+  background: var(--accent-color);             
+  color: var(--accent-text);                   
+}                                              
+                                               
+                                               
+.header-right {                                
+  display: flex;                               
+  align-items: center;                         
+  gap: 8px;                                    
+  position: relative;                          
+}                                              
+                                               
+                                               
+.status-indicator {                            
+  font-size: 0.85em;                           
+  color: var(--text-muted);                    
+}                                                                                           
+
+/* ===== WRAPPER VARI ===== */
+.signer-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.header-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.canvas-label {
+  font-size: 0.9em;
+  color: var(--text-heading);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.layout-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.layout-btn {
+  font-size: 0.7em;
+  padding: 6px 8px;
+  margin: 0;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.nav-link {
+  text-decoration: none;
+}
+
+/* ===== QR MODAL (solo visuale, display gestito dal JS) ===== */
+.qr-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--bg-card);
+  border: 1px solid var(--border-input);
+  padding: 20px;
+  border-radius: 8px;
+  z-index: 1000;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  text-align: center;
+}
+
+.qr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.qr-text {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.qr-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.qr-code {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 6px;
+  display: inline-block;
+}
+
+/* ===== MOBILE: header-center va a capo ===== */
+@media (max-width: 900px) {
+  .header-center {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+.notif-btn {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px dashed var(--border-color);
+}

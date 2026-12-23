@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Studio - Comment</title>
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <link rel="stylesheet" href="./theme/header_layout.css">
+  <script src="./theme/theme_one.js"></script>          
+</head>
+<body> 
+
+<header class="app-header">
+    <div class="header-left">
+    <button id="btn-toggle-left" >💬 Comment</button>
+    <button id="btn-toggle-right" >⚙️ Relay</button>
+    <a href="index.html"><span class="brand">✍️ Publisher Studio</span></a>
+   
+        <nav class="main-nav">
+
+      <a href="article.html" class="nav-link"><button class="nav-btn">📰 Article</button></a>
+      <a href="wnote.html"class="nav-link"><button class="nav-btn">📝 Note</button></a>
+      <a href="highlight.html"class="nav-link"><button class="nav-btn">🖍 Highlight</button></a>
+      <a href="comment.html"class="nav-link"><button class="nav-btn primary">💬 Comment</button></a>
+    </nav>
+  </div>
+    <div class="header-right">                                                                                                                                                                      
+      <div id="user-status" class="status-indicator" >🔐 Not Connected</div>                                                                                                                                                                
+                                                                                                                                                                                                                                                         
+      <div style="position: relative; display: inline-block;">                                                                                                                                                                                           
+        <button id="btn-connect-menu" class="primary" style="padding: 5px 12px; font-size: 0.85em; cursor: pointer;">                                                                                                                                    
+          Connect ▼                                                                                                                                                                                                                                    
+        </button>                                                                                                                                                                                                                                        
+                                                                                                                                                                                                                                                         
+        <div id="signer-menu-box" style="display: none; position: absolute; right: 0; top: 110%; background: #1e1e1e; border: 1px solid #444; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 100; min-width: 180px; padding: 4px;">
+          <button id="btn-nip07" style="width: 100%; text-align: left; background: transparent; border: none; color: #fff; padding: 8px 12px; font-size: 0.85em; cursor: pointer; border-radius: 4px;">🔌 Extension (NIP-07)</button>                   
+          <button id="btn-nip55" style="width: 100%; text-align: left; background: transparent; border: none; color: #fff; padding: 8px 12px; font-size: 0.85em; cursor: pointer; border-radius: 4px;">📱 Android Amber (NIP-55)</button>                
+          <button id="btn-nip46" style="width: 100%; text-align: left; background: transparent; border: none; color: #fff; padding: 8px 12px; font-size: 0.85em; cursor: pointer; border-radius: 4px;">🌐 NostrConnect (NIP-46)</button>                 
+          <button id="btn-logout" style="width: 100%; text-align: left; background: transparent; border: none; color: #ff5555; padding: 8px 12px; font-size: 0.85em; cursor: pointer; border-radius: 4px; display: none;">🚪 Log out</button>        
+        </div>                                                                                                                                                                                                                                           
+      </div>                                                                                                                                                                                                                                             
+    </div>                                                                                                                                                                                                                                               
+  </header>                                                                                                                                                                                                                                              
+                                                                                                                                                                                                                                                         
+        <div id="qr-box" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1e1e1e; border: 1px solid #444; padding: 20px; border-radius: 8px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.8); text-align: center;">                                                             
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">                                                                                                                                                                                                                                         
+          <p id="qr-instruction" style="font-size: 0.85rem; color: #ccc; margin: 0;">Scan with the phone...</p>                                                                                                                                                                                                                                 
+          <button id="btn-close-qr" style="background: transparent; border: none; color: #aaa; font-size: 1.1em; cursor: pointer;">✕</button>                                                                                                                                                                                                         
+        </div>                                                                                                                                                                                                                                                                                                                                         
+        <div id="qrcode" style="background: white; padding: 10px; border-radius: 6px; display: inline-block;"></div>                                                                                                                                                                                                                                   
+      </div>                                                                                                                                                                                                                                                                                                                                           
+ 
+<main class="app-container three-col" id="main-container">
+  
+  <aside class="left-sidebar card">
+    <div class="kind-badge" style="margin-bottom: 8px;">📜 Latest Comments</div>
+    <div class="chat-history" id="chat-history">
+      <div class="chat-message">No recent comments in memory.</div>
+    </div>
+    <button id="btn-clear-history" style="width: 100%; font-size: 0.75em; padding: 4px; background: #333; color: #aaa;">Clean Memory</button>
+  </aside>
+
+  <section class="center-panel card" style="display: flex; flex-direction: column; gap: 12px; flex: 1;">
+    <div class="kind-badge">💬 Event Kind 1111 &bull; Comment Thread</div>
+    
+    <div class="step-indicator">
+      <span id="step-1-ind" class="active">1. Compile & Prepare JSON</span>
+      <span id="step-2-ind">2. Local Signature</span>
+      <span id="step-3-ind">3. Send to Relays</span>
+    </div>
+
+    <label style="font-weight: bold; display: block; margin-bottom: 4px; font-size: 0.85em;">🎯 Reply To <span style="font-weight: normal;">(Target Event ID / URL / nevent / naddr)</span></label>
+
+    <div style="display: flex; gap: 8px; align-items: center; width: 100%; margin-bottom: 6px;">
+      <input type="text" id="comment-target" placeholder="Paste note1..., nevent1..., naddr1... o https://..." style="flex: 1; min-width: 0; margin: 0;">
+
+      <button id="btn-resolve-target" class="primary" style="flex: 0 0 auto; width: auto !important; margin: 0 !important; white-space: nowrap;">🔍 Load</button>
+    </div>
+
+    <div id="target-info" style="font-size: 0.75em; font-family: monospace; min-height: 18px; margin-bottom: 12px;">No target loaded.</div>
+
+  
+    <label>💬 Write a Comment</label>
+    <textarea id="comment-content" rows="8" placeholder="Write your comment or reply..."></textarea>
+
+    <div style="display: flex; gap: 8px; margin-top: 5px;">
+      <button id="btn-prepare" class="primary" style="flex: 1; margin: 0; padding: 10px;">1️⃣ Compile & Prepare JSON</button>
+      <button id="btn-sign" disabled style="flex: 1; margin: 0; padding: 10px; background: #444;">2️⃣ Sign</button>
+      <button id="btn-publish" disabled class="publish" style="flex: 1; margin: 0; padding: 10px;">3️⃣ Send to Relays</button>
+    </div>
+    
+    <h4 style="margin: 10px 0 3px 0; font-size: 0.9em;">📤 JSON Output</h4>
+    <pre id="output" style="max-height: 200px; overflow-y: auto; font-size: 0.85em;">// Waiting for compilation...</pre>
+  </section>
+  
+  <aside class="right-sidebar" style="display: flex; flex-direction: column; gap: 10px; overflow-y: auto;">
+    
+    <div class="card" style="margin: 0; padding: 10px; border-top: 2px solid #3b82f6;">
+      <h4 style="margin: 0 0 6px 0; font-size: 1em;">⚙️ Relay Configuration</h4>
+      <textarea id="relay-urls" rows="3" style="margin-bottom: 0; word-break: break-all; font-size: 0.8em;">wss://relay.damus.io
+wss://nos.lol</textarea>
+    </div>
+    
+    <div class="card" style="margin: 0; padding: 10px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <h4 style="margin: 0; font-size: 0.8em">🌐 User Relays</h4>
+        <button id="fetch-nip65-btn" title="Importa il tuo evento Kind 10002" style="padding: 3px 4px; border-radius: 4px; cursor: pointer; margin: 0;">
+          🔄 User NIP-65
+        </button>
+      </div>
+
+      <div id="relay-container" style="margin-bottom: 6px; word-break: break-all;"></div>
+      
+      <div style="display: flex; gap: 4px;">
+        <input id="new-relay" placeholder="wss://relay..." style="flex: 1; margin: 0; font-size: 0.8em; padding: 4px;">
+        <button id="add-relay-btn" style="width: auto; margin: 0; padding: 0 6px; background: #333; border: 1px solid #555; border-radius: 4px; cursor: pointer; font-size: 0.8em;">➕</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin: 0; padding: 10px;">
+      <div style="font-size: 0.8em; font-weight: bold; margin-bottom: 4px;">
+        🔍 Relay Discovery (Kind 10002)
+      </div>
+      <div style="display: flex; gap: 4px;">
+        <input id="bootstrap-relay" value="wss://indexer.coracle.social/" placeholder="wss://..." style="flex: 1; margin: 0; font-size: 0.8em; padding: 4px;">
+        <button id="discover-relays-btn" style="width: auto; margin: 0; padding: 0 6px; font-size: 0.8em; font-weight: bold; cursor: pointer; border: none; border-radius: 4px;">Scan</button>  
+      </div>
+      <div id="discovery-results" style="display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto;">
+        <div style="font-size: 0.7em; text-align: center; padding: 4px;">            
+          Click "Scan" to extract the most used relays on this server.            
+        </div>                        
+      </div>
+    </div>    
+
+  </aside>
+</main>
+
+<script type="module">
+  import { connectNip07, publishEventToRelays, fetchKind10002, discoverRelaysFromRelay, parseRelayList, relayUrls, setRelayUrls, renderDiscoveryResults } from './modules/shared.js';
+  import { nip19, SimplePool } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+  import { NostrSignerManager } from './nostr-signer_manager.js';
+  import { discovery_relay,set_relay_nip65,updateRelayUI } from './modules/notifications.js'; 
+  import { initHeader } from './modules/header_not.js'; 
+  const signerManager = new NostrSignerManager();
+    
+  let payloadData = null;
+  let signedEvent = null;
+      
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+    document.getElementById('btn-toggle-left').addEventListener('click', () => {
+    document.getElementById('main-container').classList.toggle('sidebar-left-closed');
+  });
+
+  document.getElementById('btn-toggle-right').addEventListener('click', () => {
+    document.getElementById('main-container').classList.toggle('sidebar-right-closed');
+  });
+  
+  function pickRelayHint(candidates = []) {
+  const textareaRelays = (document.getElementById('relay-urls')?.value || '')
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const list = [...candidates, ...(relayUrls || []), ...textareaRelays]
+    .map(r => (typeof r === 'string' ? r.trim() : ''))
+    .filter(r => r.startsWith('wss://') || r.startsWith('ws://'));
+
+  return list[0] || '';
+}
+
+
+  function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+  }
+
+
+  function loadChatHistory() {
+    const history = JSON.parse(localStorage.getItem('publisher_comment_history') || '[]');
+    const container = document.getElementById('chat-history');
+    if (history.length === 0) {
+      container.innerHTML = '<div class="chat-message">No recent comments in memory.</div>';
+      return;
+    }
+    container.innerHTML = history.map(item => `
+      <div class="chat-message user" style="margin-bottom: 6px; padding: 4px; background: #222; border-radius: 4px;">
+        <div style="font-size: 0.8em; color: #888;">${new Date(item.time).toLocaleTimeString()}</div>
+        <div style="font-size: 1em; color: #ddd;">${escapeHtml(item.content.substring(0, 60))}...</div>
+      </div>
+    `).join('');
+  }
+
+  function saveToHistory(content) {
+    const history = JSON.parse(localStorage.getItem('publisher_comment_history') || '[]');
+    history.unshift({ content, time: Date.now() });
+    if (history.length > 10) history.pop();
+    localStorage.setItem('publisher_comment_history', JSON.stringify(history));
+    loadChatHistory();
+  }
+
+  document.getElementById('btn-clear-history').addEventListener('click', () => {
+    localStorage.removeItem('publisher_comment_history');
+    loadChatHistory();
+  });
+
+  async function resolveTargetEvent(inputVal) {
+    inputVal = inputVal.trim();
+    const infoBox = document.getElementById('target-info');
+
+    if (!inputVal) {
+      infoBox.textContent = "Enter a valid target.";
+      return null;
+    }
+
+    infoBox.textContent = "⏳ Target analysis and recovery underway...";
+
+    if (inputVal.startsWith('http://') || inputVal.startsWith('https://')) {
+      infoBox.textContent = `🌐 Risorsa Web (NIP-73)`;
+      return {
+        root: inputVal,
+        target: inputVal,
+        kind: 'web',
+        author: '',
+        isAddressable: false,
+        relays: [],
+        parentEvent: null
+      };
+    }
+
+    if (inputVal.startsWith('naddr1')) {
+      try {
+        const decoded = nip19.decode(inputVal);
+        if (decoded.type === 'naddr') {
+          const { kind, pubkey, identifier, relays } = decoded.data;
+          const coordinate = `${kind}:${pubkey}:${identifier}`;
+          infoBox.textContent = `✅ Target naddr (Kind ${kind})`;
+          return {
+            root: coordinate,
+            target: coordinate,
+            kind: kind,
+            author: pubkey,
+            isAddressable: true,
+            relays: relays || [],
+            parentEvent: null
+          };
+        }
+      } catch (e) { console.error("Naddr decoding error:", e); }
+    }
+
+    let eventId = inputVal;
+    let hintRelays = [];
+
+    if (inputVal.startsWith('nevent1')) {
+      try {
+        const decoded = nip19.decode(inputVal);
+        if (decoded.type === 'nevent') {
+          eventId = decoded.data.id;
+          hintRelays = decoded.data.relays || [];
+        }
+      } catch (e) { console.error("nevent decoding errort:", e); }
+    } else if (inputVal.startsWith('note1')) {
+      try {
+        const decoded = nip19.decode(inputVal);
+        if (decoded.type === 'note') {
+          eventId = decoded.data;
+        }
+      } catch (e) { console.error("note decoding error:", e); }
+    }
+
+    const pool = new SimplePool();
+    const activeRelays = relayUrls.length > 0 ? relayUrls : ['wss://relay.damus.io', 'wss://nos.lol'];
+
+    try {
+      infoBox.textContent = `🔍 Relay query for ID ${eventId.substring(0, 8)}...`;
+      const ev = await pool.get(activeRelays, { ids: [eventId] });
+      pool.close(activeRelays);
+
+      if (ev) {
+        
+        if (ev.kind === 1) {
+          const hasRepliedTag = ev.tags.some(t => t[0] === 'e');
+          if (hasRepliedTag) {
+            infoBox.textContent = `No target loaded.`;
+            alert("This event is a Kind 1 response (NIP-10). Publisher Studio only supports NIP-22 comments (Kind 1111) on root notes or 1111 comments, not standard note replicas.");
+            document.getElementById('output').textContent="";
+            document.getElementById('comment-target').value = "";
+            return null;
+          }
+        }
+
+        infoBox.textContent = `✅ Found event Kind ${ev.kind} (Author: ${ev.pubkey.substring(0, 8)}...)`;
+    
+        if (ev.kind === 1111) {
+        const rootETag = ev.tags.find(t => t[0] === 'E');
+        const rootATag = ev.tags.find(t => t[0] === 'A');
+        const rootKTag = ev.tags.find(t => t[0] === 'K');
+        const rootPTag = ev.tags.find(t => t[0] === 'P');
+
+        const rootHintFromTag = (rootATag?.[2] || rootETag?.[2] || '').trim();
+        const parentHint = pickRelayHint([...hintRelays, rootHintFromTag]);
+
+        return {
+          root: rootATag ? rootATag[1] : (rootETag ? rootETag[1] : eventId),
+          target: ev.id,
+          kind: rootKTag ? rootKTag[1] : "1",
+          author: rootPTag ? rootPTag[1] : "",
+          isAddressable: !!rootATag,
+          relays: hintRelays,
+          rootRelay: pickRelayHint([rootHintFromTag, ...hintRelays]),
+          parentEvent: {
+            id: ev.id,
+            kind: ev.kind,
+            author: ev.pubkey,
+            relays: parentHint ? [parentHint] : []
+          }
+        };
+      }
+
+        return {
+          root: ev.id,
+          target: ev.id,
+          kind: ev.kind,
+          author: ev.pubkey,
+          isAddressable: false,
+          relays: hintRelays,
+          parentEvent: null
+        };
+      }
+    } catch (err) {
+      console.warn("Relay recovery failed:", err);
+    }
+
+    infoBox.textContent = `⚠️ Event not found online, using direct ID fallback.`;
+    return {
+      root: eventId,
+      target: eventId,
+      kind: 1,
+      author: "",
+      isAddressable: false,
+      relays: hintRelays,
+      parentEvent: null
+    };
+  }
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    loadChatHistory();
+    initHeader()             
+    set_relay_nip65();       
+    discovery_relay();       
+    updateRelayUI(relayUrls);
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetParam = urlParams.get('naddr') || urlParams.get('nevent') || urlParams.get('id');
+
+    if (targetParam) {
+      document.getElementById('comment-target').value = targetParam;
+      payloadData = await resolveTargetEvent(targetParam);
+    }
+  });
+
+
+  document.getElementById('btn-resolve-target').addEventListener('click', async () => {
+    const targetInput = document.getElementById('comment-target').value;
+    payloadData = await resolveTargetEvent(targetInput);
+  });
+
+  
+  document.getElementById('btn-prepare').addEventListener('click', async () => {
+    const target = document.getElementById('comment-target').value.trim();
+    const content = document.getElementById('comment-content').value.trim();
+    
+    if (!target || !content) {
+      alert("Enter both the target (Reply to) and the comment text!");
+      return;
+    }
+
+    if (!payloadData || payloadData.target !== target) {
+      payloadData = await resolveTargetEvent(target);
+    }
+    
+       if (!payloadData) {                       
+        alert("Could not resolve target event.");
+        return;           
+        
+      }                                          
+
+    const tags = [];
+    const rootRelay = pickRelayHint([
+  payloadData.rootRelay,
+  ...(payloadData.relays || [])
+    ]);
+    const isWebRoot = typeof payloadData.root === "string" && payloadData.root.startsWith("http");
+        
+    if (payloadData.isAddressable) {
+      tags.push(["A", payloadData.root, rootRelay, payloadData.author || ""]);
+    } else if (isWebRoot) {
+      tags.push(["I", payloadData.root]);
+    } else {
+      tags.push(["E", payloadData.root, rootRelay, payloadData.author || ""]);
+    }
+    
+    tags.push(["K", String(payloadData.kind)]);
+    
+    if (payloadData.author) {
+      tags.push(["P", payloadData.author, rootRelay]);
+    }
+    
+    const parent = payloadData.parentEvent || {
+      id: payloadData.root,
+      kind: payloadData.kind,
+      author: payloadData.author || "",
+      isAddressable: Boolean(payloadData.isAddressable),
+      isWeb: isWebRoot,
+      relays: rootRelay ? [rootRelay] : []
+    };
+    
+    const parentRelay = pickRelayHint([
+      ...(parent.relays || []),
+      rootRelay
+    ]);
+
+    const isParentAddressable = Boolean(parent.isAddressable);
+    const isParentWeb = Boolean(parent.isWeb) || (typeof parent.id === "string" && parent.id.startsWith("http"));
+    
+    if (isParentAddressable) {
+      tags.push(["a", parent.id, parentRelay, parent.author || ""]);
+    } else if (isParentWeb) {
+      tags.push(["i", parent.id]);
+    } else {
+      tags.push(["e", parent.id, parentRelay, parent.author || ""]);
+    }
+    
+    tags.push(["k", String(parent.kind)]);
+    
+    if (parent.author) {
+      tags.push(["p", parent.author, parentRelay]);
+    }
+  
+
+    const unsignedEvent = {
+      kind: 1111,
+      content: content,
+      tags: tags,
+      created_at: Math.floor(Date.now() / 1000)
+    };
+
+    document.getElementById('output').textContent = JSON.stringify(unsignedEvent, null, 2);
+    document.getElementById('step-1-ind').classList.remove('active');
+    document.getElementById('step-2-ind').classList.add('active');
+    
+    const btnSign = document.getElementById('btn-sign');
+    btnSign.disabled = false;
+    btnSign.style.background = '#2563eb';
+    btnSign.style.cursor = 'pointer';
+  });
+
+  
+  document.getElementById('btn-sign').addEventListener('click', async () => {
+    try {
+      
+      const outputText = document.getElementById('output').textContent;
+      
+      if (!outputText || outputText.startsWith('//') || outputText.includes('Attesa')) {
+        alert("First you need to prepare or enter a valid event to sign.");
+        return;
+      }
+      const unsignedEvent = JSON.parse(outputText);
+      document.getElementById('user-status').textContent = "⏳ Signature in progress...";
+      signedEvent = await signerManager.signEvent(unsignedEvent);
+
+      if (signedEvent) {
+        document.getElementById('output').textContent = JSON.stringify(signedEvent, null, 2);
+        document.getElementById('user-status').textContent = "🟢 Signed event!";
+        document.getElementById('step-2-ind').classList.remove('active');
+        document.getElementById('step-3-ind').classList.add('active');   
+        const btnPublish = document.getElementById('btn-publish');       
+        btnPublish.disabled = false;                                     
+        btnPublish.style.cursor = 'pointer';                             
+        alert("Correctly signed event!");
+      }
+
+    } catch (err) {
+      console.error("Signing error:", err);
+      alert("Error signing: " + err.message);
+      document.getElementById('user-status').textContent = "🔴 Signing error";
+    }
+  });
+
+  document.getElementById('btn-publish').addEventListener('click', async () => {
+  if (!signedEvent) {
+    alert("No signed events to publish.");
+    return;
+  }
+
+  const contentEl = document.getElementById('comment-content');
+  const targetEl = document.getElementById('comment-target');
+  const infoBox = document.getElementById('target-info');
+  const outputEl = document.getElementById('output');
+  const btnSign = document.getElementById('btn-sign');
+  const btnPublish = document.getElementById('btn-publish');
+  const contentText = contentEl.value.trim();
+
+  btnPublish.disabled = true;
+  btnPublish.textContent = "Sending in progress...";
+
+  try {
+    const results = await publishEventToRelays(signedEvent);
+    const successCount = results.filter(r => r && r.success).length;
+
+    if (successCount > 0) {
+      saveToHistory(contentText);
+
+      contentEl.value = '';
+      targetEl.value = '';
+      outputEl.textContent = '// Waiting for compilation...';
+      if (infoBox) infoBox.textContent = 'No target loaded.';
+
+      payloadData = null;
+      signedEvent = null;
+
+      btnPublish.disabled = true;
+      btnSign.disabled = true;
+      btnSign.style.background = '#444';
+      btnSign.style.cursor = 'default';
+
+      document.getElementById('step-3-ind').classList.remove('active');
+      document.getElementById('step-2-ind').classList.remove('active');
+      document.getElementById('step-1-ind').classList.add('active');
+
+      alert(`Comment successfully posted on ${successCount} relay!`);
+    } else {
+      alert("No relay accepted the comment. Check the console.");
+    }
+  } catch (err) {
+    console.error("Error while publishing:", err);
+    alert("Relay connection error.");
+  } finally {
+    btnPublish.textContent = "3️⃣ Send to Relays";
+    if (signedEvent) {
+      btnPublish.disabled = false;
+    }
+  }
+});
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+</script>
+
+</body> 
+</html>

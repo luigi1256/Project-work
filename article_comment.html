@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Activity & Thread</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans antialiased overflow-x-hidden">
+
+    <header class="max-w-3xl mx-auto pt-8 pb-4 px-3 sm:px-4 flex justify-between items-center">
+        <h1 class="text-xl sm:text-2xl font-bold text-purple-400">Article Activity & Thread</h1>
+        <a href="resource_hub.html" class="px-3 py-1.5 bg-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-600 transition">← Back to resource</a>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 pb-24">
+        <div id="loading" class="text-center text-gray-400 text-base sm:text-lg py-12">Loading article and activity...</div>
+        <div id="mainNoteContainer" class="hidden mb-6 sm:mb-8">
+            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 sm:mb-3">Main Article</h3>
+            <div id="mainNoteCard"></div>
+        </div>
+
+        <div id="commentBoxContainer" class="hidden mb-8 bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-lg">
+            <h3 class="text-sm font-semibold text-purple-400 mb-2">Lascia un commento (NIP-22)</h3>
+            <textarea id="commentContent" rows="3" placeholder="Scrivi il tuo commento o nota..." class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-sm text-gray-100 focus:outline-none focus:border-purple-500 resize-none"></textarea>
+            <div class="flex justify-between items-center mt-3">
+                <span id="commentStatus" class="text-xs text-gray-400"></span>
+                <button onclick="publishComment()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+                    Pubblica Commento
+                </button>
+            </div>
+        </div>
+
+        <div id="tabsContainer" class="hidden flex border-b border-gray-700 mb-6 overflow-x-auto scrollbar-none gap-2">
+            <button id="tabAll" onclick="switchTab('all')" class="px-4 py-3 text-xs sm:text-sm font-semibold text-purple-400 border-b-2 border-purple-400 focus:outline-none transition whitespace-nowrap cursor-pointer">
+                All (<span id="countAll">0</span>)
+            </button>
+            <button id="tabNotes" onclick="switchTab('notes')" class="px-4 py-3 text-xs sm:text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-200 focus:outline-none transition whitespace-nowrap cursor-pointer">
+                Notes/Comments (<span id="countNotes">0</span>)
+            </button>
+            <button id="tabReposts" onclick="switchTab('reposts')" class="px-4 py-3 text-xs sm:text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-200 focus:outline-none transition whitespace-nowrap cursor-pointer">
+                Reposts (<span id="countReposts">0</span>)
+            </button>
+            <button id="tabLikes" onclick="switchTab('likes')" class="px-4 py-3 text-xs sm:text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-200 focus:outline-none transition whitespace-nowrap cursor-pointer">
+                Likes (<span id="countLikes">0</span>)
+            </button>
+        </div>
+
+        <div id="activityContainer" class="hidden space-y-3 sm:space-y-4">
+            <div id="activityList" class="space-y-3 sm:space-y-4"></div>
+        </div>
+    </main>
+
+    <script src="cache.js"></script>
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm'
+        import { marked } from 'https://cdn.jsdelivr.net/npm/marked/+esm'  
+        import DOMPurify from 'https://cdn.jsdelivr.net/npm/dompurify/+esm'
+
+        const INITIAL_RELAYS = [
+            'https://relay.snort.social',
+            'wss://nos.lol',
+            'wss://relay.ditto.pub',
+            'wss://offchain.pub'
+        ];
+
+        const PROFILE_RELAYS = ["wss://purplepag.es/", ...INITIAL_RELAYS];
+        const profilesCache = new Map();
+        const pool = new SimplePool();
+
+        let allActivityEvents = [];
+        let currentTab = 'all';
+        let currentMainEvent = null;
+        let activeQueryRelays = INITIAL_RELAYS;
+        let targetCoordinate = '';
+
+        window.switchTab = function(tabName) {
+            currentTab = tabName;
+            
+            ['all', 'notes', 'reposts', 'likes'].forEach(t => {
+                const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+                if (t === tabName) {
+                    btn.className = "px-4 py-3 text-xs sm:text-sm font-semibold text-purple-400 border-b-2 border-purple-400 focus:outline-none transition whitespace-nowrap cursor-pointer";
+                } else {
+                    btn.className = "px-4 py-3 text-xs sm:text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-200 focus:outline-none transition whitespace-nowrap cursor-pointer";
+                }
+            });
+
+            renderActivityList();
+        }
+
+        function renderActivityList() {
+            const activityListDiv = document.getElementById('activityList');
+            activityListDiv.innerHTML = '';
+
+            let filtered = allActivityEvents;
+            if (currentTab === 'notes') {
+                filtered = allActivityEvents.filter(ev => ev.kind === 1 || ev.kind === 1111);
+            } else if (currentTab === 'reposts') {
+                filtered = allActivityEvents.filter(ev => ev.kind === 6 || ev.kind === 16);
+            } else if (currentTab === 'likes') {
+                filtered = allActivityEvents.filter(ev => ev.kind === 7);
+            }
+
+            if (filtered.length === 0) {
+                activityListDiv.innerHTML = `<p class="text-gray-500 text-sm italic">No activity found in this category.</p>`;
+                return;
+            }
+
+            filtered.forEach(ev => {
+                const wrapper = document.createElement('div');
+                renderActivityCardIntoElement(wrapper, ev);
+                activityListDiv.appendChild(wrapper);
+            });
+        }
+
+        async function preloadProfiles(pubkeys) {
+            const uniquePubkeys = [...new Set(pubkeys)];
+            const missing = uniquePubkeys.filter(pk => !profilesCache.has(pk));
+            if (missing.length === 0) return;
+            try {
+                const events = await pool.querySync(PROFILE_RELAYS, {
+                    kinds: [0],
+                    authors: missing
+                });
+                events.forEach(ev => {
+                    try {
+                        const profileData = JSON.parse(ev.content);
+                        profilesCache.set(ev.pubkey, profileData);
+                        if (typeof setProfileCache === 'function') {
+                            setProfileCache(ev.pubkey, profileData);
+                        }
+                    } catch(e) {}
+                });
+            } catch(e) {
+                console.error("Errore preload profili:", e);
+            }
+        }
+        
+        async function initThread() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const naddrParam = urlParams.get('naddr');
+                const idParam = urlParams.get('id');
+
+                let queryRelays = INITIAL_RELAYS;
+                let mainEvent = null;
+
+                if (naddrParam) {                                           
+                    const decoded = nip19.decode(naddrParam);                
+                    if (decoded.type === 'naddr') {                         
+                        const { kind, pubkey, identifier, relays } = decoded.data;
+                        queryRelays = relays && relays.length > 0                
+                            ? [...new Set([...relays, ...INITIAL_RELAYS])]           
+                            : INITIAL_RELAYS;                                       
+                                                                    
+                        const events = await pool.querySync(queryRelays, {       
+                            authors: [pubkey],                                   
+                            kinds: [kind],                                       
+                            '#d': [identifier],                                  
+                            limit: 10                                            
+                        });                                                      
+                        if (events.length > 0) {
+                            mainEvent = events[0];
+                        }
+                    }                                                        
+                } else if (idParam) {
+                    const mainEvents = await pool.querySync(queryRelays, { ids: [idParam] });
+                    if (mainEvents.length > 0) {
+                        mainEvent = mainEvents[0];
+                    }
+                }
+                                                                                                                                           
+                if (!mainEvent) {
+                    document.getElementById('loading').innerText = "Main article not found";
+                    return;
+                }
+
+                currentMainEvent = mainEvent;
+                activeQueryRelays = queryRelays;
+
+                const dTag = extractTagValue(mainEvent, 'd');
+                targetCoordinate = `${mainEvent.kind}:${mainEvent.pubkey}:${dTag}`;
+
+                const relatedEvents = await pool.querySync(queryRelays, {
+                    kinds: [6, 7, 16, 1111],
+                    '#a': [targetCoordinate],
+                    limit: 150
+                });
+
+                const combinedMap = new Map();
+                relatedEvents.forEach(ev => combinedMap.set(ev.id, ev));
+                let rawActivityEvents = Array.from(combinedMap.values());
+                rawActivityEvents.sort((a, b) => b.created_at - a.created_at);
+
+                const seenLikes = new Set();
+                const seenReposts = new Set();
+                let activityEvents = [];
+
+                rawActivityEvents.forEach(ev => {
+                    if (ev.kind === 7) {
+                        if (!seenLikes.has(ev.pubkey)) {
+                            seenLikes.add(ev.pubkey);
+                            activityEvents.push(ev);
+                        }
+                    } else if (ev.kind === 6 || ev.kind === 16) {
+                        if (!seenReposts.has(ev.pubkey)) {
+                            seenReposts.add(ev.pubkey);
+                            activityEvents.push(ev);
+                        }
+                    } else {
+                        activityEvents.push(ev);
+                    }
+                });
+
+                allActivityEvents = activityEvents.slice(0, 100);
+                
+                const allPubkeys = [mainEvent.pubkey];
+                allActivityEvents.forEach(ev => allPubkeys.push(ev.pubkey));
+                await preloadProfiles(allPubkeys);
+                renderNoteCard('mainNoteCard', mainEvent, true, 0);
+
+                const countNotes = allActivityEvents.filter(ev => ev.kind === 1 || ev.kind === 1111).length;
+                const countReposts = allActivityEvents.filter(ev => ev.kind === 6 || ev.kind === 16).length;
+                const countLikes = allActivityEvents.filter(ev => ev.kind === 7).length;
+
+                document.getElementById('countAll').innerText = allActivityEvents.length;
+                document.getElementById('countNotes').innerText = countNotes;
+                document.getElementById('countReposts').innerText = countReposts;
+                document.getElementById('countLikes').innerText = countLikes;
+
+                renderActivityList();
+
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('mainNoteContainer').classList.remove('hidden');
+                document.getElementById('commentBoxContainer').classList.remove('hidden');
+                document.getElementById('tabsContainer').classList.remove('hidden');
+                document.getElementById('activityContainer').classList.remove('hidden');
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading').innerText = "Error loading article thread and activity.";
+            }
+        }
+
+        window.publishComment = async function(parentEvent = null) {
+            const statusEl = document.getElementById('commentStatus');
+            const contentInput = document.getElementById('commentContent');
+            const content = contentInput.value.trim();
+
+            if (!content) {
+                statusEl.innerText = "Il commento non può essere vuoto.";
+                statusEl.className = "text-xs text-red-400";
+                return;
+            }
+
+            if (!window.nostr) {
+                statusEl.innerText = "Nessun'estensione Nostr (NIP-07) trovata (es. Alby).";
+                statusEl.className = "text-xs text-red-400";
+                return;
+            }
+
+            try {
+                statusEl.innerText = "Firma in corso...";
+                statusEl.className = "text-xs text-yellow-400";
+
+                const pubkey = await window.nostr.getPublicKey();
+                const relayHint = activeQueryRelays[0] || '';
+                const tags = [
+                    ['A', targetCoordinate, relayHint, currentMainEvent.pubkey],
+                    ['E', currentMainEvent.id, relayHint, currentMainEvent.pubkey],
+                    ['K', String(currentMainEvent.kind)],
+                    ['P', currentMainEvent.pubkey, relayHint]
+                ];
+
+                if (parentEvent && parentEvent.id !== currentMainEvent.id) {
+                    tags.push(['e', parentEvent.id, relayHint, parentEvent.pubkey]);
+                    tags.push(['k', String(parentEvent.kind)]);
+                    if (parentEvent.pubkey) {
+                        tags.push(['p', parentEvent.pubkey, relayHint]);
+                    }
+                } else {
+                    tags.push(['e', currentMainEvent.id, relayHint, currentMainEvent.pubkey]);
+                    tags.push(['k', String(currentMainEvent.kind)]);
+                    tags.push(['p', currentMainEvent.pubkey, relayHint]);
+                }
+
+                const unsignedEvent = {
+                    kind: 1111,
+                    pubkey: pubkey,
+                    created_at: Math.floor(Date.now() / 1000),
+                    tags: tags,
+                    content: content
+                };
+
+                const signedEvent = await window.nostr.signEvent(unsignedEvent);
+
+                statusEl.innerText = "Pubblicazione sui relay...";
+                await Promise.all(pool.publish(activeQueryRelays, signedEvent));
+
+                statusEl.innerText = "Commento pubblicato con successo!";
+                statusEl.className = "text-xs text-green-400";
+                contentInput.value = '';
+
+                allActivityEvents.unshift(signedEvent);
+                await preloadProfiles([signedEvent.pubkey]);
+                renderActivityList();
+
+                document.getElementById('countAll').innerText = allActivityEvents.length;
+                document.getElementById('countNotes').innerText = parseInt(document.getElementById('countNotes').innerText) + 1;
+
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = "Errore durante la pubblicazione.";
+                statusEl.className = "text-xs text-red-400";
+            }
+        };
+
+        const KIND_CONFIG = {
+            1: { label: "Nota", border: "border-l-4 border-purple-500", badge: "bg-purple-900/80 text-purple-300 border-purple-500/40" },
+            6: { label: "Renote (RT)", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
+            7: { label: "Like", border: "border-l-4 border-pink-500", badge: "bg-pink-900/80 text-pink-300 border-pink-500/40" },
+            16: { label: "Generic REvent", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
+            30023: { label: "Articolo", border: "border-l-4 border-amber-500", badge: "bg-amber-900/80 text-amber-300 border-amber-500/40" },
+            1111: { label: "Replica (1111)", border: "border-l-4 border-blue-500", badge: "bg-blue-900/80 text-blue-300 border-blue-500/40" }
+        };
+
+        function renderNoteCard(containerId, event, isMain, level) {
+            const container = document.getElementById(containerId);
+            if (isMain && event.kind === 30023) {
+                container.innerHTML = renderArticleContent(event);
+            } else {
+                renderActivityCardIntoElement(container, event, isMain);
+            }
+        }
+
+        function renderArticleContent(event) {
+            const title = escapeHtml(extractTagValue(event, 'title') || 'Senza Titolo');
+            const image = extractTagValue(event, 'image');
+            const summary = extractTagValue(event, 'summary');
+            const publishedAt = new Date(event.created_at * 1000).toLocaleDateString();
+            
+            let imgTag = '';
+            if (image) {
+                try {
+                    const u = new URL(image);
+                    if (u.protocol === 'https:' || u.protocol === 'http:') {
+                        imgTag = `<div class="rounded-xl overflow-hidden max-h-96 bg-gray-900 flex justify-center mb-6"><img src="${escapeHtml(u.href)}" alt="${title}" class="object-cover w-full"></div>`;
+                    }
+                } catch (e) {}
+            }
+
+            let markdownHtml = '';
+            try {
+                markdownHtml = DOMPurify.sanitize(marked.parse(event.content || ''));
+            } catch (e) {
+                markdownHtml = `<p>${escapeHtml(event.content)}</p>`;
+            }
+
+            return `
+                <article class="bg-gray-800 border-2 border-purple-500/50 p-6 md:p-10 rounded-2xl shadow-xl space-y-6">
+                    <header class="space-y-4 border-b border-gray-700 pb-6">
+                        <div class="flex justify-between items-center text-xs text-gray-400">
+                            <span>Pubblicato il ${escapeHtml(publishedAt)}</span>
+                            <span class="bg-purple-950 text-purple-300 border border-purple-800 px-2 py-0.5 rounded font-mono">Kind 30023</span>
+                        </div>
+                        <h2 class="text-xl sm:text-3xl font-bold text-amber-300">${title}</h2>
+                        ${summary ? `<p class="text-sm sm:text-base text-gray-300 italic">${escapeHtml(summary)}</p>` : ''}
+                    </header>
+                    ${imgTag}
+                    <div class="text-gray-200 prose prose-invert max-w-none text-sm sm:text-base leading-relaxed break-words">
+                        ${markdownHtml}
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderActivityCardIntoElement(container, event, isMain = false) {
+            let npub = '';
+            let profileLink = '#';
+            let profilePageLink = '#';
+            try {
+                npub = nip19.npubEncode(event.pubkey);
+                profileLink = `profile-social.html?npub=${npub}`;
+                profilePageLink = `profile.html?npub=${npub}`;
+            } catch(e) {}
+
+            const meta = profilesCache.get(event.pubkey) || {};
+            const name = meta.display_name || meta.name || (npub ? `${npub.substring(0, 6)}...` : event.pubkey.substring(0, 6));
+            const picture = meta.picture || '';
+            const imgHtml = picture 
+                ? `<img src="${picture}" class="w-5 h-5 rounded-full object-cover shrink-0" onerror="this.onerror=null; this.parentNode.replaceWith(document.createTextNode('👤'));">`
+                : `<span class="text-xs">👤</span>`;
+
+            const dateStr = new Date(event.created_at * 1000).toLocaleString();
+
+            let eventIdentifier = event.id;
+            try {
+                eventIdentifier = nip19.neventEncode({ id: event.id });
+            } catch(e) {}
+
+            let replyBadgeHtml = '';
+            const eTags = event.tags.filter(t => t[0] === 'e');
+            if (eTags.length > 0) {
+                const parentTag = eTags.find(t => t[3] === 'reply') || eTags[eTags.length - 1];
+                if (parentTag && parentTag[1]) {
+                    const parentIdHex = parentTag[1];
+                    const parentRelay = parentTag[2] || '';
+                    let parentIdentifier = parentIdHex;
+                    let relayStatusText = "";
+
+                    try {
+                        if (parentRelay && parentRelay.startsWith('wss://')) {
+                            parentIdentifier = nip19.neventEncode({
+                                id: parentIdHex,
+                                relays: [parentRelay]
+                            });
+                            relayStatusText = `(${parentRelay.replace('wss://', '').split('/')[0]})`;
+                        } else {
+                            parentIdentifier = nip19.noteEncode(parentIdHex);
+                            relayStatusText = "(not found relay)";
+                        }
+                    } catch(e) {
+                        relayStatusText = "(not found relay)";
+                    }
+                    
+                    replyBadgeHtml = `<a href="note.html?nevent=${parentIdentifier}" class="inline-flex items-center gap-1 bg-purple-950/80 text-purple-300 text-[10px] px-2.5 py-0.5 rounded-full border border-purple-500/40 hover:bg-purple-900 transition font-mono max-w-full truncate">💬 <span>Replica a ${parentIdHex.substring(0, 4)}...</span> <span class="text-gray-400 italic truncate">${relayStatusText}</span></a>`;
+                }
+            }
+
+            const config = KIND_CONFIG[event.kind] || { 
+                label: `Kind ${event.kind}`, 
+                border: "border-l-4 border-gray-500", 
+                badge: "bg-gray-700 text-gray-300 border-gray-500/40" 
+            };
+
+            if (!isMain && (event.kind === 7 || event.kind === 6 || event.kind === 16)) {
+                let actionText = '';
+                if (event.kind === 6 || event.kind === 16) {
+                    actionText = `<span class="text-xs text-green-400 font-semibold">🔁 Renote</span>`;
+                } else if (event.kind === 7) {
+                    const emoji = event.content && event.content.trim() !== '' ? event.content : '❤️';
+                    actionText = `<span class="text-sm font-bold text-pink-400"> ${emoji}</span>`;
+                }
+
+                container.className = `bg-gray-800/60 border border-gray-700/80 p-2.5 sm:p-3 rounded-xl shadow-sm transition-all overflow-hidden hover:bg-gray-800 ${config.border}`;
+                container.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <a href="${profilePageLink}" class="text-xs text-purple-400 hover:text-purple-300 font-semibold transition truncate flex items-center gap-1.5 shrink-0">
+                                ${imgHtml}
+                                <span class="truncate max-w-[120px] sm:max-w-[180px]">${name}</span>
+                            </a>
+                            <div class="shrink-0">
+                                ${actionText}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${replyBadgeHtml}
+                            <span class="text-[10px] text-gray-500">${dateStr}</span>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const formattedContent = parseContent(event.content, event.tags);
+            const kindBadgeHtml = `<span class="text-[10px] px-2 py-0.5 rounded-full border font-mono ${config.badge}">${config.label}</span>`;
+            
+            const commentButtonHtml = (event.kind === 1 || event.kind === 1111) 
+                ? `<a href="comment.html?nevent=${eventIdentifier}" class="inline-flex items-center gap-1 bg-purple-700 hover:bg-purple-600 text-white text-[10px] px-2.5 py-0.5 rounded-full transition font-medium">💬 Comment</a>` 
+                : '';
+
+            container.className = `bg-gray-800/80 border border-gray-700 p-3 sm:p-4 rounded-xl shadow-md ${config.border} transition-all overflow-hidden`;
+
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-3">
+                    <div class="flex items-center gap-2 overflow-hidden">                    
+                        <a href="${profilePageLink}" class="text-xs text-purple-400 hover:text-purple-300 font-semibold transition truncate flex items-center gap-1.5">
+                            ${imgHtml}
+                            <span class="truncate max-w-[160px]">${name}</span>
+                            <span class="text-[10px] text-gray-500 font-mono">(${npub ? `${npub.substring(0, 6)}...` : ''})</span>
+                        </a>
+                        <a href="${profileLink}" target="_blank" class="text-[10px] text-gray-500 hover:underline shrink-0">(Social)</a>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
+                        ${replyBadgeHtml}
+                        ${kindBadgeHtml}
+                        ${commentButtonHtml}
+                        <span class="text-[11px] text-gray-500">${dateStr}</span>
+                    </div>
+                </div>
+                <div class="text-gray-200 whitespace-pre-wrap text-xs sm:text-sm leading-relaxed break-words">${formattedContent}</div>
+            `;
+        }
+
+        function extractTagValue(event, tagName) {
+            if (!event || !Array.isArray(event.tags)) return null;
+            const tag = event.tags.find(t => t[0] === tagName);
+            return tag ? tag[1] : null;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+        }
+
+        function parseContent(text, tags = []) {
+            if (!text) return '';
+            let parsed = text.replace(/nostr:(npub1[a-z0-9]+|nprofile1[0-9a-z]+|note1[a-z0-9]+|nevent1[a-z0-9]+|naddr1[0-9a-z]+)/gi, (match, entity) => {
+                let url = '#';
+                let label = entity.substring(0, 8) + '...';
+                if (entity.startsWith('npub') || entity.startsWith('nprofile')) {
+                    label = '👤 ' + label;
+                    url = `profile.html?npub=${entity}`;
+                } else if (entity.startsWith('note') || entity.startsWith('nevent')) {
+                    label = '💬 ' + label;
+                    url = `note.html?nevent=${entity}`;    
+                } else if (entity.startsWith('naddr')) {
+                    label = '📚 ' + label;
+                    url = `modfile.html?naddr=${entity}`;
+                }
+                return `<a href="${url}" target="_blank" class="text-purple-400 bg-purple-950/60 border border-purple-800/60 px-1 py-0.5 rounded text-[11px] sm:text-xs inline-block font-mono hover:underline max-w-full truncate align-bottom">${label}</a>`;
+            });
+
+            parsed = parsed.replace(/https?:\/\/[^\s]+/g, (url) => {
+                let clean = url.replace(/[.,!?)]$/, '');
+                if (/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(clean)) {
+                    let details = getMediaDetailsFromTags(clean, tags);
+                    let dims = details ? details.dims : null;
+                    let fallbackUrl = details ? details.fallbackUrl : null;
+                    
+                    let style = dims 
+                        ? `width: 100%; height: auto; aspect-ratio: ${dims.w} / ${dims.h};` 
+                        : `width: 100%; height: auto;`;
+                    let onerrorAttr = fallbackUrl 
+                        ? `onerror="this.onerror=null; this.src='${fallbackUrl}';"` 
+                        : '';
+
+                    return `<img src="${clean}" ${onerrorAttr} style="${style}" class="my-2 rounded-lg object-cover border border-gray-700">`;
+                }    
+                
+                if (/\.(mp4|webm|mov)(\?.*)?$/i.test(clean)) {
+                    let details = getMediaDetailsFromTags(clean, tags);
+                    let dims = details ? details.dims : null;
+                    let fallbackUrl = details ? details.fallbackUrl : null;
+
+                    let style = dims 
+                        ? `width: 100%; height: auto; aspect-ratio: ${dims.w} / ${dims.h};` 
+                        : `width: 100%; height: auto;`;
+                    let videoFallbackScript = fallbackUrl 
+                        ? `onerror="this.onerror=null; this.querySelector('source').src='${fallbackUrl}'; this.load();"` 
+                        : '';
+                    return `<video controls ${videoFallbackScript} style="${style}" class="my-2 rounded-lg border border-gray-700 bg-black"><source src="${clean}"></video>`;
+                }
+                
+                if (/\.(mp3|ogg|wav)(\?.*)?$/i.test(clean)) {
+                    return `<br><audio controls class="mt-2 w-full"><source src="${clean}"></audio><br>`;
+                }
+                return `<a href="${clean}" target="_blank" class="text-purple-400 hover:underline break-all">${url}</a>`;
+            });
+
+            return parsed;
+        }
+
+        function getMediaDetailsFromTags(targetUrl, tags) {
+            if (!Array.isArray(tags)) return null;
+
+            for (let tag of tags) {
+                if (tag[0] === 'imeta') {
+                    let hasUrl = tag.some(item => item.startsWith('url ') && item.includes(targetUrl));
+                    if (hasUrl) {
+                        let dims = null;
+                        let fallbackUrl = null;
+                    
+                        for (let item of tag) {
+                            if (item.startsWith('dim ')) {
+                                let [w, h] = item.replace('dim ', '').split('x').map(Number);
+                                if (!isNaN(w) && !isNaN(h)) dims = { w, h };
+                            }
+                            if (item.startsWith('fallback ')) {
+                                fallbackUrl = item.replace('fallback ', '');
+                            }
+                        }
+                        return { dims, fallbackUrl };
+                    }
+                }
+            }
+            return null;
+        }
+
+        initThread();
+    </script>
+</body>
+</html>

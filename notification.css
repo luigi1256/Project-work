@@ -1,0 +1,108 @@
+/* --- NOTIFICATION SYSTEM STYLES (Aggiornato con le variabili del tema) --- */
+.notification-wrapper {
+  position: relative;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.notification-btn {
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 1.1em;
+  padding: 6px 10px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  margin: 0 !important;
+}
+.notification-btn:hover {
+  background: var(--accent-color);
+  color: var(--accent-text);
+}
+
+.notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #ea4335;
+  color: white;
+  border-radius: 50%;
+  font-size: 0.65em;
+  padding: 2px 6px;
+  font-weight: bold;
+  display: none;
+}
+
+.notification-dropdown {
+  display: none;
+  position: absolute;
+  top: 50px;
+  width: 320px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  z-index: 1000;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.notification-header-title {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  font-weight: bold;
+  font-size: 0.9em;
+  color: var(--text-heading);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.notification-subtitle {
+  font-size: 0.75em;
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.notification-list {
+  padding: 10px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.notification-item {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border-color);
+  word-break: break-all;
+  transition: background 0.2s;
+  text-align: left;
+}
+.notification-item:hover {
+  background: var(--user-item-bg);
+}
+
+.notification-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.notification-pubkey {
+  color: var(--text-heading);
+  font-size: 0.9em;
+}
+
+.notification-time {
+  font-size: 0.7em;
+  color: var(--text-muted);
+}
+
+.notification-text {
+  color: var(--text-main);
+}

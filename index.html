@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publisher Studio</title>
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <script src="./theme/theme_one.js"></script>          
+
+  <style>
+    #qr-box {
+        margin: 15px auto;
+        display: none;
+        background: white;
+        padding: 10px;
+        border-radius: 8px;
+        text-align: center;
+        max-width: 240px;
+    }
+    #qrcode {
+        display: flex;
+        justify-content: center;
+        margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div style="display: flex; align-items: center; gap: 12px;">
+    <span class="brand">Publisher Studio</span>
+    
+    <nav class="main-nav">
+      <a href="article.html"><button>📰 Article</button></a>
+      <a href="wnote.html"><button>📝 Note</button></a>
+      <a href="highlight.html"><button>🖍 Highlight</button></a>
+      <a href="comment.html"><button>💬 Comment</button></a>
+      <a href="Notuser.html"><button>🔔 Notification</button></a>
+      <a href="./theme/setting_theme.html"><button>⚙️ Setting</button></a>
+    </nav>
+  </div>
+  
+    <div class="header-right">                                                                               
+      <div id="user-status" class="status-indicator">🔐 Not Connected</div>                                  
+      <div class="signer-wrapper">                                                                           
+        <button id="btn-connect-menu" class="primary">Connect ▼</button>                                     
+        <div id="signer-menu-box" class="signer-menu-box" style="display: none;">                            
+          <button id="btn-nip07" class="signer-menu-btn">🔌 Extension (NIP-07)</button>                      
+          <button id="btn-nip55" class="signer-menu-btn">📱 Android Amber (NIP-55)</button>                  
+          <button id="btn-nip46" class="signer-menu-btn">🌐 NostrConnect (NIP-46)</button>                   
+          <button id="btn-logout" class="signer-menu-btn logout" style="display: none;">🚪 Log out</button>  
+        </div>                                                                                               
+      </div>                                                                                                 
+    </div>                                                                                                     
+  </header>                                                                                                  
+                                                                                                                                                                                                                                         
+  <div id="qr-box" class="qr-modal" style="display: none;">            
+    <div class="qr-header">                                            
+      <p id="qr-instruction" class="qr-text">Scan with the phone...</p>
+      <button id="btn-close-qr" class="qr-close-btn">✕</button>       
+    </div>                                                             
+    <div id="qrcode" class="qr-code"></div>                            
+  </div>                                                               
+                                                                      
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+                                                                                                                                                                                                                              
+<script type="module">
+  import { initHeader } from './modules/header_not.js';
+  
+  document.addEventListener('DOMContentLoaded', () => {
+  initHeader();
+  });
+
+</script>
+
+</body>
+</html>

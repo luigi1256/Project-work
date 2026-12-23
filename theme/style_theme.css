@@ -1,0 +1,417 @@
+/* style.css - Ottimizzato per Desktop e Mobile con Multi-Palette */
+
+:root {
+    --main-font: monospace;
+    --font-size-base: 14px;
+    --bg-main: #121212;
+    --bg-header: #181818;
+    --bg-card: #1e1e1e;
+    --bg-input: #2a2a2a;
+    --border-color: #333333;
+    --border-input: #444444;
+    
+    --text-main: #e0e0e0;
+    --text-muted: #777777;
+    --text-heading: #8ab4f8;
+    
+    --accent-color: #bb86fc;
+    --accent-hover: #9965f4;
+    --accent-text: #000000;
+    
+    --user-item-bg: #222222;
+    --nip11-bg: #181818;
+    --nip11-text: #cccccc;
+    --kind-badge-bg: #252535;
+    --kind-badge-border: #3d3b5a;
+}
+
+body.theme-light {
+    --bg-main: #f4f6f8;        
+    --bg-header: #ffffff;      
+    --bg-card: #ffffff;        
+    --bg-input: #ffffff;       
+    --border-color: #a3b2c5;   
+    --border-input: #4c5663;   
+    
+    --text-main: #1b2a42;      
+    --text-muted: #64748b;     
+    --text-heading: #26324d;   
+    
+    --accent-color: #3b82f6;   
+    --accent-hover: #2563eb;   
+    --accent-text: #ffffff;
+    
+    --user-item-bg: #f1f5f9;   
+    --nip11-bg: #f0fdf4;       
+    --nip11-text: #166534;     
+    --kind-badge-bg: #e0f2fe;  
+    --kind-badge-border: #bae6fd;
+}
+
+/* --- PALETTE 3: PASTELLO (Ottimizzata) --- */
+body.theme-pastel {
+    --bg-main: #fdf2f8;
+    --bg-header: #ffffff;
+    --bg-card: #ffffff;
+    --bg-input: #fbcfe8;
+    --border-color: #f472b6;
+    --border-input: #db2777;
+    
+    --text-main: #1f2937;       
+    --text-muted: #4b5563;      
+    --text-heading: #be185d;    
+    
+    --accent-color: #db2777;
+    --accent-hover: #be185d;
+    --accent-text: #ffffff;
+    
+    --user-item-bg: #fce7f3;
+    --nip11-bg: #ffffff;
+    --nip11-text: #374151;
+    --kind-badge-bg: #fce7f3;
+    --kind-badge-border: #f472b6;
+}
+
+/* --- PALETTE 2: FOREST --- */
+body.theme-forest {
+    --bg-main: #1c1917;
+    --bg-header: #14281e;
+    --bg-card: #0c1811;
+    --bg-input: rgba(0, 0, 0, 0.6);
+    --border-color: #064e3b;
+    --border-input: #047857;
+    
+    --text-main: #ecfdf5;
+    --text-muted: #a7f3d0;
+    --text-heading: #34d399;
+    
+    --accent-color: #047857;
+    --accent-hover: #059669;
+    --accent-text: #ffffff;
+    
+    --user-item-bg: #14281e;
+    --nip11-bg: #14281e;
+    --nip11-text: #a7f3d0;
+    --kind-badge-bg: #064e3b;
+    --kind-badge-border: #047857;
+}
+
+
+/* --- PALETTE 4: CLASSIC --- */
+body.theme-classic {
+    --bg-main: #fdf6e3;
+    --bg-header: #eee8d5;
+    --bg-card: #eee8d5;
+    --bg-input: #e2d9c2;
+    --border-color: #93a1a1;
+    --border-input: #657b83;
+    
+    --text-main: #657b83;
+    --text-muted: #93a1a1;
+    --text-heading: #b58900;
+    
+    --accent-color: #b58900;
+    --accent-hover: #cb4b16;
+    --accent-text: #ffffff;
+    
+    --user-item-bg: #e2d9c2;
+    --nip11-bg: #eee8d5;
+    --nip11-text: #586e75;
+    --kind-badge-bg: #eee8d5;
+    --kind-badge-border: #93a1a1;
+}
+
+/* --- PALETTE 5: PASTEL MINT --- */
+body.theme-pastel-mint {
+    --bg-main: #f0fdf4;
+    --bg-header: #dcfce7;
+    --bg-card: #ffffff;
+    --bg-input: #bbf7d0;
+    --border-color: #86efac;
+    --border-input: #4ade80;
+    
+    --text-main: #065f46;
+    --text-muted: #047857;
+    --text-heading: #059669;
+    
+    --accent-color: #10b981;
+    --accent-hover: #059669;
+    --accent-text: #ffffff;
+    
+    --user-item-bg: #dcfce7;
+    --nip11-bg: #dcfce7;
+    --nip11-text: #065f46;
+    --kind-badge-bg: #bbf7d0;
+    --kind-badge-border: #86efac;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--main-font);
+    font-size: var(--font-size-base);
+    background: var(--bg-main);
+    color: var(--text-main);
+    margin: 0;
+    padding: 10px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+h2, h3, h4 { 
+    color: var(--text-heading); 
+}
+
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border-color);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.app-header button, 
+.app-header select {
+    width: auto !important;
+    margin: 0 !important;
+}
+
+/* MAIN LAYOUT */
+.app-container {
+    display: flex;
+    gap: 12px;
+    flex: 1;
+    overflow: hidden;
+}
+
+.card {
+    background: var(--bg-card);
+    padding: 15px;
+    border-radius: 8px;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    overflow-y: auto;
+}
+
+.card.clickable-card {
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.card.clickable-card:hover {
+    border-color: var(--accent-color);
+    background: var(--bg-input);
+}
+
+.left-panel {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.left-panel .section-title {
+    font-size: 0.8em;
+    color: var(--text-heading);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 4px;
+    margin: 12px 0 8px 0;
+    font-weight: bold;
+}
+
+.nip11-box {
+    font-size: 0.75em;
+    color: var(--nip11-text);
+    background: var(--nip11-bg);
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.user-item {
+    display: flex;
+    align-items: center;
+    padding: 5px 8px;
+    margin-bottom: 4px;
+    background: var(--user-item-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 0.75em;
+    color: var(--text-main);
+}
+
+.user-item .status-dot {
+    width: 6px;
+    height: 6px;
+    background-color: #00ff66;
+    border-radius: 50%;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+
+.right-sidebar, .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+input, textarea, select, button {
+    width: 100%;
+    padding: 8px 10px;
+    margin-top: 6px;
+    margin-bottom: 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-input);
+    color: var(--text-main);
+    border-radius: 4px;
+    font-family: var(--main-font);
+}
+
+button {
+    background: var(--accent-color);
+    color: var(--accent-text);
+    font-weight: bold;
+    cursor: pointer;
+    border: none;
+    transition: background 0.2s;
+}
+button:hover { background: var(--accent-hover); }
+button:disabled { background: #555; color: #888; cursor: not-allowed; }
+button.primary { background: #3b82f6; color: #fff; }
+button.primary:hover { background: #2563eb; }
+button.publish { background: #00ff66; color: #000; }
+button.publish:hover { background: #00cc55; }
+
+
+pre {
+    background:var(--bg-input);
+    padding: 10px;
+    border-radius: 4px;
+    overflow-x: auto;
+    color:var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: 0.85em;
+    max-height: 150px;
+}
+
+.hidden { display: none !important; }
+
+.kind-badge {
+    background: var(--kind-badge-bg);
+    color: var(--accent-color);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    margin-bottom: 12px;
+    border: 1px solid var(--kind-badge-border);
+}
+
+.app-container.three-col {
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+}
+
+/* --- OTTIMIZZAZIONE MOBILE / SCHERMI RIDOTTI --- */
+@media (max-width: 900px) {
+    body {
+        height: auto;
+        overflow: auto;
+    }
+
+    .app-container, 
+    .app-container.three-col {
+        flex-direction: column !important;
+        overflow: visible !important;
+        height: auto !important;
+    }
+
+    .left-panel, 
+    .right-sidebar, 
+    .right-panel,
+    .card, 
+    .canvas-area {
+        max-width: 100% !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: auto !important;
+    }
+
+    .app-header nav {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
+/* Layout Desktop a 3 colonne con CSS Grid */
+@media (min-width: 901px) {
+    .app-container {
+        display: grid;
+        grid-template-columns: 240px 1fr 320px; 
+        gap: 12px;
+        padding: 12px;
+        box-sizing: border-box;
+        width: 100%;
+    }
+}
+
+/* --- Indicatori delle Fasi --- */
+.step-indicator {
+    display: flex;
+    gap: 10px;
+    font-size: 0.8em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.step-indicator span.active {
+    color: var(--accent-color);
+    font-weight: bold;
+}
+
+/* --- Storico Chat / Messaggi --- */
+.chat-message {
+    font-size: 0.8em;
+    color: var(--text-muted);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* --- Gestione Chiusura Sidebar --- */
+@media (min-width: 901px) {
+    #main-container.sidebar-left-closed {
+        grid-template-columns: 0px 1fr 320px !important;
+        overflow: hidden;
+    }
+    #main-container.sidebar-right-closed {
+        grid-template-columns: 240px 1fr 0px !important;
+        overflow: hidden;
+    }
+}
+
+#qr-box {            
+    margin: 15px auto;       
+    display: none;          
+    background: var(--bg-card); 
+    border: 1px solid var(--border-color);
+    padding: 10px;          
+    border-radius: 8px;     
+}
+
+#qrcode {                    
+    display: flex;          
+    justify-content: center;
+    margin-top: 10px;       
+}

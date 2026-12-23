@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Note View - Likes & RT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans antialiased overflow-x-hidden">
+
+    <header class="max-w-3xl mx-auto pt-8 pb-4 px-3 sm:px-4 flex justify-between items-center">
+        <h1 class="text-xl sm:text-2xl font-bold text-purple-400">Thread & Reactions</h1>
+        <a href="resource_hub.html" class="px-3 py-1.5 bg-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-600 transition">← Back to resource</a>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 pb-24">
+        <div id="loading" class="text-center text-gray-400 text-base sm:text-lg py-12">Loading notes and reactions...</div>
+        <div id="mainNoteContainer" class="hidden mb-6 sm:mb-8">
+            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 sm:mb-3">Main Note</h3>
+            <div id="mainNoteCard" class="bg-gray-800 border-2 border-purple-500/50 p-4 sm:p-6 rounded-2xl shadow-xl"></div>
+        </div>
+
+        <div id="tabsContainer" class="hidden flex border-b border-gray-700 mb-6 overflow-x-auto scrollbar-none">
+            <button id="tabReplies" onclick="switchTab('replies')" class="px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-purple-400 border-b-2 border-purple-400 focus:outline-none transition whitespace-nowrap">
+                Thread & Answer (<span id="replyCountTab">0</span>)
+            </button>
+            <button id="tabLikes" onclick="switchTab('likes')" class="px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-gray-200 border-b-2 border-transparent focus:outline-none transition whitespace-nowrap">
+                Likes & RT (<span id="likeCountTab">0</span>)
+            </button>
+        </div>
+
+        <div id="repliesContainer" class="hidden space-y-3 sm:space-y-4">
+            <div id="repliesList" class="space-y-3 sm:space-y-4"></div>
+        </div>
+
+        <div id="likesContainer" class="hidden space-y-3 sm:space-y-4">
+            <div id="likesList" class="space-y-3 sm:space-y-4"></div>
+        </div>
+    </main>
+
+    <script src="cache.js"></script>
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm'
+
+        const INITIAL_RELAYS = [
+            'https://relay.snort.social',
+            'wss://nos.lol',
+            'wss://relay.ditto.pub'
+        ];
+
+        const PROFILE_RELAYS = ["wss://purplepag.es/", ...INITIAL_RELAYS];
+        const profilesCache = new Map();
+        const pool = new SimplePool();
+
+        window.switchTab = function(tabName) {
+            const repliesDiv = document.getElementById('repliesContainer');
+            const likesDiv = document.getElementById('likesContainer');
+            const tabReplies = document.getElementById('tabReplies');
+            const tabLikes = document.getElementById('tabLikes');
+
+            if (tabName === 'replies') {
+                repliesDiv.classList.remove('hidden');
+                likesDiv.classList.add('hidden');
+                tabReplies.className = "px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-purple-400 border-b-2 border-purple-400 focus:outline-none transition whitespace-nowrap";
+                tabLikes.className = "px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-gray-200 border-b-2 border-transparent focus:outline-none transition whitespace-nowrap";
+            } else {
+                likesDiv.classList.remove('hidden');
+                repliesDiv.classList.add('hidden');
+                tabLikes.className = "px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-purple-400 border-b-2 border-purple-400 focus:outline-none transition whitespace-nowrap";
+                tabReplies.className = "px-4 sm:px-6 py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-gray-200 border-b-2 border-transparent focus:outline-none transition whitespace-nowrap";
+            }
+        }
+
+        async function preloadProfiles(pubkeys) {
+            const uniquePubkeys = [...new Set(pubkeys)];
+            const missing = uniquePubkeys.filter(pk => !profilesCache.has(pk));
+            if (missing.length === 0) return;
+            try {
+                const events = await pool.querySync(PROFILE_RELAYS, {
+                    kinds: [0],
+                    authors: missing
+                });
+                events.forEach(ev => {
+                    try {
+                        const profileData = JSON.parse(ev.content);
+                        profilesCache.set(ev.pubkey, profileData);
+                        if (typeof setProfileCache === 'function') {
+                            setProfileCache(ev.pubkey, profileData);
+                        }
+                    } catch(e) {}
+                });
+            } catch(e) {
+                console.error("Errore preload profili:", e);
+            }
+        }
+
+        async function initThread() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const idParam = urlParams.get('id');
+                const neventParam = urlParams.get('nevent');
+                const noteParam = urlParams.get('note');
+
+                let targetId = null;
+                let queryRelays = INITIAL_RELAYS;
+
+                if (neventParam) {
+                    const decoded = nip19.decode(neventParam);
+                    if (decoded.type === 'nevent') {
+                        targetId = decoded.data.id;
+                        if (decoded.data.relays && decoded.data.relays.length > 0) {
+                            queryRelays = [...decoded.data.relays, ...INITIAL_RELAYS];
+                        }
+                    }
+                } else if (noteParam) {
+                    const decoded = nip19.decode(noteParam);
+                    if (decoded.type === 'note') {
+                        targetId = decoded.data;
+                    }
+                } else if (idParam) {
+                    if (idParam.startsWith('note1')) {
+                        const decoded = nip19.decode(idParam);
+                        if (decoded.type === 'note') targetId = decoded.data;
+                    } else if (idParam.startsWith('nevent1')) {
+                        const decoded = nip19.decode(idParam);
+                        if (decoded.type === 'nevent') {
+                            targetId = decoded.data.id;
+                            if (decoded.data.relays) queryRelays = [...decoded.data.relays, ...INITIAL_RELAYS];
+                        }
+                    } else {
+                        targetId = idParam;
+                    }
+                }
+
+                if (!targetId) {
+                    document.getElementById('loading').innerText = "No ID, nevent, or note specified in the URL.";
+                    return;
+                }
+
+                const mainEvents = await pool.querySync(queryRelays, { ids: [targetId] });
+                if (mainEvents.length === 0) {
+                    document.getElementById('loading').innerText = "Main note not found on relays.";
+                    return;
+                }
+
+                const mainEvent = mainEvents[0];
+                const relatedEvents = await pool.querySync(queryRelays, {
+                    kinds: [1, 6, 7, 16, 1111],
+                    '#e': [targetId],
+                    limit: 150
+                });
+
+                function classifyEvent(ev, rootId) {
+                    const eTags = ev.tags.filter(t => t[0] === 'e' || t[0] === 'E');
+                    const qTags = ev.tags.filter(t => t[0] === 'q' || t[0] === 'Q');
+
+                    if (ev.kind === 7 || ev.kind === 6 || ev.kind === 16) {
+                        return 'like_rt';
+                    }
+
+                    const isExplicitQuote = qTags.some(t => t[1] === rootId) || eTags.some(t => t[1] === rootId && t[3] === 'mention');
+                    if (isExplicitQuote) return 'quote';
+                    
+                    const targetsRoot = eTags.some(t => t[1] === rootId);
+                    if (targetsRoot || ev.tags.some(t => (t[0] === 'E' || t[3] === 'root') && t[1] === rootId)) {
+                        return 'reply'; 
+                    }
+                
+                    if (eTags.some(t => t[1] === rootId)) return 'reply';
+            
+                    return 'other';
+                }
+
+                let directRepliesEvents = [];
+                let likeRtEvents = [];
+
+                relatedEvents.forEach(ev => {
+                    const type = classifyEvent(ev, targetId);
+                    if (type === 'like_rt') {
+                        likeRtEvents.push(ev);
+                    } else if (type === 'reply') {
+                        directRepliesEvents.push(ev);
+                    }
+                });
+
+                let allThreadEventsMap = new Map();
+                allThreadEventsMap.set(targetId, mainEvent);
+                directRepliesEvents.forEach(ev => allThreadEventsMap.set(ev.id, ev));
+
+                let currentParentIds = directRepliesEvents.map(ev => ev.id);
+                for (let depth = 0; depth < 3; depth++) {
+                    if (currentParentIds.length === 0) break;
+                    const fetched = await pool.querySync(queryRelays, {
+                        kinds: [1, 1111],
+                        '#e': currentParentIds,
+                        limit: 150
+                    });
+
+                    let newParentIds = [];
+                    fetched.forEach(ev => {
+                        if (!allThreadEventsMap.has(ev.id)) {
+                            const classification = classifyEvent(ev, targetId);
+                            if (classification !== 'like_rt') {
+                                allThreadEventsMap.set(ev.id, ev);
+                                newParentIds.push(ev.id);
+                            }
+                        }
+                    });
+                    currentParentIds = newParentIds;
+                }
+
+                const childrenMap = new Map();
+                allThreadEventsMap.forEach((ev, id) => {
+                    if (id === targetId) return;
+
+                    const parentId = getParentId(ev, targetId);
+                    if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
+                    childrenMap.get(parentId).push(ev);
+                });
+
+                childrenMap.forEach(arr => arr.sort((a, b) => a.created_at - b.created_at));
+
+                function flattenTree(parentId, currentLevel, result = []) {
+                    const children = childrenMap.get(parentId) || [];
+                    children.forEach(child => {
+                        const cappedLevel = Math.min(currentLevel, 6);
+                        result.push({ event: child, level: cappedLevel });
+                        flattenTree(child.id, currentLevel + 1, result);
+                    });
+                    return result;
+                }
+
+                const threadedReplies = flattenTree(targetId, 1);
+                likeRtEvents.sort((a, b) => b.created_at - a.created_at);
+                const limitedLikeRtEvents = likeRtEvents.slice(0, 100);
+
+                const allPubkeys = [];
+                allThreadEventsMap.forEach(ev => allPubkeys.push(ev.pubkey));
+                limitedLikeRtEvents.forEach(ev => allPubkeys.push(ev.pubkey));
+                await preloadProfiles(allPubkeys);
+                
+                renderNoteCard('mainNoteCard', mainEvent, true, 0);
+
+                const repliesListDiv = document.getElementById('repliesList');
+                repliesListDiv.innerHTML = '';
+                if (threadedReplies.length === 0) {
+                    repliesListDiv.innerHTML = `<p class="text-gray-500 text-sm italic">No answer found for this note.</p>`;
+                } else {
+                    threadedReplies.forEach(item => {
+                        const wrapper = document.createElement('div');
+                        renderNoteCardIntoElement(wrapper, item.event, false, item.level);
+                        repliesListDiv.appendChild(wrapper);
+                    });
+                }
+
+                const likesListDiv = document.getElementById('likesList');
+                likesListDiv.innerHTML = '';
+                if (limitedLikeRtEvents.length === 0) {
+                    likesListDiv.innerHTML = `<p class="text-gray-500 text-sm italic">No likes or reposts found for this note.</p>`;
+                } else {
+                    limitedLikeRtEvents.forEach(item => {
+                        const wrapper = document.createElement('div');
+                        renderNoteCardIntoElement(wrapper, item, false, 1, true);
+                        likesListDiv.appendChild(wrapper);
+                    });
+                }
+
+                document.getElementById('replyCountTab').innerText = threadedReplies.length;
+                document.getElementById('likeCountTab').innerText = limitedLikeRtEvents.length;
+
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('mainNoteContainer').classList.remove('hidden');
+                document.getElementById('tabsContainer').classList.remove('hidden');
+                document.getElementById('repliesContainer').classList.remove('hidden');
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading').innerText = "Error loading thread.";
+            }
+        }
+
+        function getParentId(event, rootId) {
+            const eTags = event.tags.filter(t => t[0] === 'e' || t[0] === 'E');
+            if (eTags.length === 0) return rootId;
+            const replyTag = eTags.find(t => t[3] === 'reply');
+            if (replyTag && replyTag[1]) return replyTag[1];
+
+            const nonRootTags = eTags.filter(t => t[1] !== rootId && t[3] !== 'root');
+            if (nonRootTags.length > 0) {
+                return nonRootTags[nonRootTags.length - 1][1];
+            }
+        
+            if (eTags.length > 1) {
+                const lastE = eTags[eTags.length - 1][1];
+                if (lastE !== rootId) return lastE;
+            }
+        
+            return eTags[0][1] || rootId;
+        }
+
+        const KIND_CONFIG = {
+            6: { label: "Repost (RT)", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
+            7: { label: "Like", border: "border-l-4 border-pink-500", badge: "bg-pink-900/80 text-pink-300 border-pink-500/40" },
+            16: { label: "Generic Repost", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
+            1111: { label: "Comment (1111)", border: "border-l-4 border-blue-500", badge: "bg-blue-900/80 text-blue-300 border-blue-500/40" },
+            9802: { label: "Highlights (9802)", border: "border-l-4 border-purple-400", badge: "bg-purple-900/80 text-purple-300 border-purple-500/40" },
+            9735: { label: "Zap", border: "border-l-4 border-yellow-500", badge: "bg-yellow-900/80 text-yellow-300 border-yellow-500/40" }
+        };
+
+        function renderNoteCard(containerId, event, isMain, level) {
+            const container = document.getElementById(containerId);
+            renderNoteCardIntoElement(container, event, isMain, level, false);
+        }
+
+        function renderNoteCardIntoElement(container, event, isMain, level, isLikeSection = false) {
+    let npub = '';
+    let profileLink = '#';
+    let profilePageLink = '#';
+    try {
+        npub = nip19.npubEncode(event.pubkey);
+        profileLink = `profile-social.html?npub=${npub}`;
+        profilePageLink = `profile.html?npub=${npub}`;
+    } catch(e) {}
+
+    const meta = profilesCache.get(event.pubkey) || {};
+    const name = meta.display_name || meta.name || (npub ? `${npub.substring(0, 6)}...` : event.pubkey.substring(0, 6));
+    const picture = meta.picture || '';
+    const imgHtml = picture 
+        ? `<img src="${picture}" class="w-5 h-5 rounded-full object-cover shrink-0" onerror="this.onerror=null; this.parentNode.replaceWith(document.createTextNode('👤'));">`
+        : `<span class="text-xs">👤</span>`;
+
+    const dateStr = new Date(event.created_at * 1000).toLocaleString();
+
+    let replyBadgeHtml = '';
+    const eTags = event.tags.filter(t => t[0] === 'e');
+    if (eTags.length > 0) {
+        const parentTag = eTags.find(t => t[3] === 'reply') || eTags[eTags.length - 1];
+        if (parentTag && parentTag[1]) {
+            const parentIdHex = parentTag[1];
+            const parentRelay = parentTag[2] || '';
+            let parentIdentifier = parentIdHex;
+            let relayStatusText = "";
+
+            try {
+                if (parentRelay && parentRelay.startsWith('wss://')) {
+                    parentIdentifier = nip19.neventEncode({
+                        id: parentIdHex,
+                        relays: [parentRelay]
+                    });
+                    relayStatusText = `(${parentRelay.replace('wss://', '').split('/')[0]})`;
+                } else {
+                    parentIdentifier = nip19.noteEncode(parentIdHex);
+                    relayStatusText = "(not found relay)";
+                }
+            } catch(e) {
+                relayStatusText = "(not found relay)";
+            }
+            
+            replyBadgeHtml = `<a href="note.html?nevent=${parentIdentifier}" class="inline-flex items-center gap-1 bg-purple-950/80 text-purple-300 text-[10px] px-2.5 py-0.5 rounded-full border border-purple-500/40 hover:bg-purple-900 transition font-mono max-w-full truncate">💬 <span>Risposta a ${parentIdHex.substring(0, 4)}...</span> <span class="text-gray-400 italic truncate">${relayStatusText}</span></a>`;
+        }
+    }
+
+    if (isLikeSection) {
+        let reactionDisplay = '';
+        if (event.kind === 6 || event.kind === 16) {
+            reactionDisplay = `<span class="text-xs text-green-400 font-semibold flex items-center gap-1">🔁 Renote</span>`;
+        } else if (event.kind === 7) {
+            const emoji = event.content && event.content.trim() !== '' ? event.content : '❤️';
+            reactionDisplay = `<span class="text-sm font-bold text-pink-400 flex items-center gap-1">${emoji}</span>`;
+        } else {
+            reactionDisplay = `<span class="text-xs text-gray-300">${parseContent(event.content, event.tags)}</span>`;
+        }
+
+        container.className = "bg-gray-800/60 border border-gray-700/80 p-2.5 sm:p-3 rounded-xl shadow-sm transition-all overflow-hidden hover:bg-gray-800";
+        container.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <a href="${profilePageLink}" class="text-xs text-purple-400 hover:text-purple-300 font-semibold transition truncate flex items-center gap-1.5 shrink-0">
+                        ${imgHtml}
+                        <span class="truncate max-w-[120px] sm:max-w-[180px]">${name}</span>
+                    </a>
+                    <div class="shrink-0">
+                        ${reactionDisplay}
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${replyBadgeHtml}
+                    <span class="text-[10px] text-gray-500">${dateStr}</span>
+                </div>
+            </div>
+        `;
+        return;
+    }
+    let indentClass = '';
+    if (!isMain) {
+        const indentClasses = [
+            '',
+            'ml-0', 
+            'ml-2 sm:ml-6 border-l-2 border-purple-500/30 pl-2 sm:pl-3',
+            'ml-4 sm:ml-12 border-l-2 border-purple-500/30 pl-2 sm:pl-3',
+            'ml-6 sm:ml-16 border-l-2 border-purple-500/30 pl-2 sm:pl-3',
+            'ml-8 sm:ml-20 border-l-2 border-purple-500/30 pl-2 sm:pl-3',
+            'ml-10 sm:ml-24 border-l-2 border-purple-500/30 pl-2 sm:pl-3'
+        ];
+        indentClass = indentClasses[level] || indentClasses[6];
+    }
+
+    let kindBorder = '';
+    let kindBadgeHtml = '';
+    if (event.kind && event.kind !== 1) {
+        const config = KIND_CONFIG[event.kind] || { 
+            label: `Kind ${event.kind}`, 
+            border: "border-l-4 border-gray-500", 
+            badge: "bg-gray-700 text-gray-300 border-gray-500/40" 
+        };
+        kindBorder = config.border;
+        kindBadgeHtml = `<span class="text-[10px] px-2 py-0.5 rounded-full border font-mono ${config.badge}">${config.label}</span>`;
+    }
+
+    const formattedContent = parseContent(event.content, event.tags);
+
+    container.className = `${isMain 
+        ? "bg-gray-800 border-2 border-purple-500/50 p-4 sm:p-6 rounded-2xl shadow-xl" 
+        : `bg-gray-800/80 border border-gray-700 p-3 sm:p-4 rounded-xl shadow-md ${kindBorder}`} ${indentClass} transition-all overflow-hidden`;
+
+    container.innerHTML = `
+        ${isMain && replyBadgeHtml ? `<div class="mb-3">${replyBadgeHtml}</div>` : ''}
+        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-3">
+            <div class="flex items-center gap-2 overflow-hidden">                    
+                <a href="${profilePageLink}" class="text-xs text-purple-400 hover:text-purple-300 font-semibold transition truncate flex items-center gap-1.5">
+                    ${imgHtml}
+                    <span class="truncate max-w-[160px]">${name}</span>
+                    <span class="text-[10px] text-gray-500 font-mono">(${npub ? `${npub.substring(0, 6)}...` : ''})</span>
+                </a>
+                <a href="${profileLink}" target="_blank" class="text-[10px] text-gray-500 hover:underline shrink-0">(Social)</a>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
+                ${!isMain ? replyBadgeHtml : ''}
+                ${kindBadgeHtml}
+                ${!isMain ? `<span class="bg-purple-900/60 text-purple-300 text-[10px] px-2 py-0.5 rounded-full border border-purple-500/30">Lvl ${level}</span>` : ''}
+                <span class="text-[11px] text-gray-500">${dateStr}</span>
+            </div>
+        </div>
+        <div class="text-gray-200 whitespace-pre-wrap text-xs sm:text-sm leading-relaxed break-words">${formattedContent}</div>
+    `;
+}
+
+        function parseContent(text, tags = []) {
+            if (!text) return '';
+            let parsed = text.replace(/nostr:(npub1[a-z0-9]+|nprofile1[0-9a-z]+|note1[a-z0-9]+|nevent1[a-z0-9]+|naddr1[0-9a-z]+)/gi, (match, entity) => {
+                let url = '#';
+                let label = entity.substring(0, 8) + '...';
+                if (entity.startsWith('npub') || entity.startsWith('nprofile')) {
+                    label = '👤 ' + label;
+                    url = `profile.html?npub=${entity}`;
+                } else if (entity.startsWith('note') || entity.startsWith('nevent')) {
+                    label = '💬 ' + label;
+                    url = `note.html?nevent=${entity}`;    
+                } else if (entity.startsWith('naddr')) {
+                    label = '📚 ' + label;
+                    url = `modfile.html?naddr=${entity}`;
+                }
+                return `<a href="${url}" target="_blank" class="text-purple-400 bg-purple-950/60 border border-purple-800/60 px-1 py-0.5 rounded text-[11px] sm:text-xs inline-block font-mono hover:underline max-w-full truncate align-bottom">${label}</a>`;
+            });
+
+            parsed = parsed.replace(/https?:\/\/[^\s]+/g, (url) => {
+                let clean = url.replace(/[.,!?)]$/, '');
+                if (/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(clean)) {
+                    let details = getMediaDetailsFromTags(clean, tags);
+                    let dims = details ? details.dims : null;
+                    let fallbackUrl = details ? details.fallbackUrl : null;
+                    
+                    let style = dims 
+                        ? `width: 100%; height: auto; aspect-ratio: ${dims.w} / ${dims.h};` 
+                        : `width: 100%; height: auto;`;
+                    let onerrorAttr = fallbackUrl 
+                        ? `onerror="this.onerror=null; this.src='${fallbackUrl}';"` 
+                        : '';
+
+                    return `<img src="${clean}" ${onerrorAttr} style="${style}" class="my-2 rounded-lg object-cover border border-gray-700">`;
+                }    
+                
+                if (/\.(mp4|webm|mov)(\?.*)?$/i.test(clean)) {
+                    let details = getMediaDetailsFromTags(clean, tags);
+                    let dims = details ? details.dims : null;
+                    let fallbackUrl = details ? details.fallbackUrl : null;
+
+                    let style = dims 
+                        ? `width: 100%; height: auto; aspect-ratio: ${dims.w} / ${dims.h};` 
+                        : `width: 100%; height: auto;`;
+                    let videoFallbackScript = fallbackUrl 
+                        ? `onerror="this.onerror=null; this.querySelector('source').src='${fallbackUrl}'; this.load();"` 
+                        : '';
+                    return `<video controls ${videoFallbackScript} style="${style}" class="my-2 rounded-lg border border-gray-700 bg-black"><source src="${clean}"></video>`;
+                }
+                
+                if (/\.(mp3|ogg|wav)(\?.*)?$/i.test(clean)) {
+                    return `<br><audio controls class="mt-2 w-full"><source src="${clean}"></audio><br>`;
+                }
+                return `<a href="${clean}" target="_blank" class="text-purple-400 hover:underline break-all">${url}</a>`;
+            });
+
+            return parsed;
+        }
+
+        function getMediaDetailsFromTags(targetUrl, tags) {
+            if (!Array.isArray(tags)) return null;
+
+            for (let tag of tags) {
+                if (tag[0] === 'imeta') {
+                    let hasUrl = tag.some(item => item.startsWith('url ') && item.includes(targetUrl));
+                    if (hasUrl) {
+                        let dims = null;
+                        let fallbackUrl = null;
+                    
+                        for (let item of tag) {
+                            if (item.startsWith('dim ')) {
+                                let [w, h] = item.replace('dim ', '').split('x').map(Number);
+                                if (!isNaN(w) && !isNaN(h)) dims = { w, h };
+                            }
+                            if (item.startsWith('fallback ')) {
+                                fallbackUrl = item.replace('fallback ', '');
+                            }
+                        }
+                        return { dims, fallbackUrl };
+                    }
+                }
+            }
+            return null;
+        }
+
+        initThread();
+    </script>
+</body>
+</html>

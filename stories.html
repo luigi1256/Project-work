@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nostr Stories Publisher (Kind 31020 + Blossom)</title>
+    <link rel="stylesheet" href="styleing.css">
+</head>
+<body>
+
+    <header class="app-header">
+        <div style="justify-content: center; text-align: center;">
+            <h2 class="header-title">📸 Nostr Stories (v.1 - 24h)</h2>
+            <p class="header-subtitle">Gestione Storie Multi-media con Kind 31020 & Expiration</p>
+        </div>
+        
+        <div class="user-menu-wrapper">
+            <div class="user-menu-box">
+                <span id="user-status">🔐 Non Connesso</span>
+                <button id="btn-connect-menu" class="btn-menu-toggle">Connetti ▼</button>
+            </div>
+            
+            <div id="signer-menu-box" class="dropdown-menu">
+                <button id="btn-nip07" class="dropdown-item">Estensione (NIP-07)</button>
+                <button id="btn-nip55" class="dropdown-item">Amber (NIP-55)</button>
+                <button id="btn-nip46" class="dropdown-item">NostrConnect (QR)</button>
+                <button id="btn-logout" class="dropdown-item logout" style="display: none;">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <div id="qr-box" class="qr-container">
+        <div class="qr-card">
+            <h4>Scansiona con il tuo Bunker</h4>
+            <div id="qrcode"></div>
+            <div>
+                <button id="btn-close-qr" class="btn-secondary">Chiudi QR</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="main-grid">
+        
+        <div class="card card-span-1">
+            <div class="card-title">Configurazione</div>
+            
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                    <label style="margin:0;">Blossom Server URL</label>
+                    <button onclick="cercaKind10063()" class="btn-secondary" style="padding: 2px 6px; font-size: 10px;" title="Cerca server personali (Kind 10063)">🔍 Cerca 10063</button>
+                </div>
+                <input type="text" id="blossomServer" value="https://blossom.primal.net">
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                    <label style="margin:0;">Relay URLs (uno per riga)</label>
+                    <button onclick="cercaKind10002()" class="btn-secondary" style="padding: 2px 6px; font-size: 10px;" title="Cerca relay personali (Kind 10002)">🔍 Cerca 10002</button>
+                </div>
+                <textarea id="relays" rows="5">wss://relay.damus.io
+wss://relay.primal.net
+</textarea>
+            </div>
+
+            <div class="info-box">
+                💡 <strong>Stato Story:</strong> <span id="story-status-info">Nessuna verifica effettuata.</span>
+            </div>
+        </div>
+
+        <!-- Sezione Creazione Story -->
+        <div class="card card-span-2">
+            <div class="card-title">
+                <span>Aggiungi elemento alla Story</span>
+                <span class="badge">Kind 31020 (Addressable)</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 1rem; flex: 1;">
+                <div>
+                    <label>Seleziona Media (Foto, Audio o Video breve)</label>
+                    <input type="file" id="mediaFile" accept="image/*,video/mp4,audio/*">
+                </div>
+
+                <div>
+                    <label>Didascalia / Testo per questo elemento</label>
+                    <textarea id="caption" rows="3" placeholder="Scrivi una didascalia..."></textarea>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button onclick="aggiungiAStory()" id="pubBtnStory" disabled class="btn-publish btn-kind20" style="width: 100%;">
+                    🚀 Carica su Blossom & Aggiorna Story (31020)
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <section class="logs-section">
+        <div class="logs-card">
+            <div class="card-title" style="margin-bottom: 0.75rem;">Log Attività</div>
+            <div id="logs">
+                <div>Pronto per gestire le tue Stories Nostr. Effettua il login.</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Inclusione di Nostr Tools tramite CDN per la gestione dei filtri e delle richieste WebSocket -->
+    <script src="https://unpkg.com/nostr-tools/lib/nostr.bundle.js"></script>
+
+    <script type="module">
+        import { initHeader } from './modules/header_not.js';
+        import { NostrSignerManager } from './nostr-signer_manager.js';
+        import { fetchKind10063, parseBlossomServers } from './modules/blossom.js';
+        import { setRelayUrls, fetchKind10002, parseRelayList } from './modules/shared.js';
+
+        const signerManager = new NostrSignerManager();
+        const STORY_IDENTIFIER = "main-story";
+        let currentActiveStoryEvent = null; 
+
+        function cleanForm() {
+            document.getElementById('mediaFile').value = '';
+            document.getElementById('caption').value = '';
+        }
+
+        function log(msg) {
+            const d = document.getElementById('logs');
+            d.innerHTML += `<div>> ${msg}</div>`;
+            d.scrollTop = d.scrollHeight;
+        }
+
+        async function computeSHA256(file) {
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        window.cercaKind10063 = async function() {
+            if (!signerManager.userPubkey) return alert("Effettua prima il login!");
+            const relays = document.getElementById('relays').value.split('\n').map(r => r.trim()).filter(r => r);
+            const event10063 = await fetchKind10063(signerManager.userPubkey, relays);
+            if (event10063) {
+                const servers = parseBlossomServers(event10063);
+                if (servers.length > 0) {
+                    document.getElementById('blossomServer').value = servers[0];
+                    log(`✅ Server Blossom trovato: ${servers[0]}`);
+                }
+            }
+        };
+
+        window.cercaKind10002 = async function() {
+            if (!signerManager.userPubkey) return alert("Effettua prima il login!");
+            try {
+                const event10002 = await fetchKind10002(signerManager.userPubkey, "wss://purplepag.es");
+                if (event10002) {
+                    const relays = parseRelayList(event10002, 'all');
+                    if (relays.length > 0) {
+                        document.getElementById('relays').value = relays.join('\n');
+                        log(`✅ Relay aggiornati (${relays.length})`);
+                        await checkExistingStory();
+                    }
+                }
+            } catch (err) {
+                log(`❌ Errore ricerca relay: ${err.message}`);
+            }
+        };
+
+        async function checkExistingStory() {
+            if (!signerManager.userPubkey) return;
+            const relays = document.getElementById('relays').value.split('\n').map(r => r.trim()).filter(r => r);
+            if (!relays.length) return;
+
+            log("Controllo presenza Story attiva (Kind 31020) sui relay...");
+            
+            try {
+                const pool = new window.NostrTools.SimplePool();
+                const filter = {
+                    kinds: [31020],
+                    authors: [signerManager.userPubkey],
+                    "#d": [STORY_IDENTIFIER]
+                };
+
+                const existingEvents = await pool.querySync(relays, filter);
+                pool.close(relays);
+
+                if (existingEvents.length > 0) {
+                    existingEvents.sort((a, b) => b.created_at - a.created_at);
+                    const latest = existingEvents[0];
+                    const expTag = latest.tags.find(t => t[0] === 'expiration');
+                    const now = Math.floor(Date.now() / 1000);
+
+                    if (expTag && parseInt(expTag[1]) > now) {
+                        currentActiveStoryEvent = latest;
+                        const timeLeft = Math.floor((parseInt(expTag[1]) - now) / 3600);
+                        log(`✅ Trovata Story attiva! Scade tra circa ${timeLeft} ore. Verrà aggiornata.`);
+                        document.getElementById('story-status-info').innerText = `Attiva (Scade tra ${timeLeft}h)`;
+                    } else {
+                        log("ℹ️ Trovata una Story precedente ma risulta scaduta. Ne verrà creata una nuova.");
+                        document.getElementById('story-status-info').innerText = "Nessuna Story attiva (precedente scaduta)";
+                        currentActiveStoryEvent = null;
+                    }
+                } else {
+                    log("ℹ️ Nessuna Story trovata. Creerai la prima della giornata.");
+                    document.getElementById('story-status-info').innerText = "Nessuna Story attiva";
+                    currentActiveStoryEvent = null;
+                }
+            } catch (e) {
+                log(`⚠️ Errore durante la ricerca della Story: ${e.message}`);
+                currentActiveStoryEvent = null;
+            }
+        }
+
+        function abilitaBottoni(stato) {
+            document.getElementById('pubBtnStory').disabled = !stato;
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            initHeader();
+            if (signerManager.userPubkey && signerManager.activeMethod) {
+                abilitaBottoni(true);
+                log(`Sessione attiva: ${signerManager.userPubkey.substring(0, 8)}...`);
+                await cercaKind10002();
+                await cercaKind10063();
+                await checkExistingStory();
+            }
+        });
+
+        ['btn-nip07', 'btn-nip55', 'btn-nip46'].forEach(id => {
+            document.getElementById(id)?.addEventListener('click', () => {
+                setTimeout(async () => {
+                    if (signerManager.userPubkey) {
+                        abilitaBottoni(true);
+                        log(`Login effettuato con successo.`);
+                        await cercaKind10002();
+                        await cercaKind10063();
+                        await checkExistingStory();
+                    }
+                }, 1000);
+            });
+        });
+
+        document.getElementById('btn-logout')?.addEventListener('click', () => {
+            abilitaBottoni(false);
+            currentActiveStoryEvent = null;
+            log("Logout effettuato.");
+        });
+
+        window.aggiungiAStory = async function() {
+            if (!signerManager.userPubkey) {
+                alert("Effettua prima il login!");
+                return;
+            }
+
+            const fileInput = document.getElementById('mediaFile');
+            if (fileInput.files.length === 0) {
+                alert("Seleziona un file multimediale (foto, audio o video)!");
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const caption = document.getElementById('caption').value;
+            const blossomServer = document.getElementById('blossomServer').value.replace(/\/$/, "");
+            const relays = document.getElementById('relays').value.split('\n').map(r => r.trim()).filter(r => r);
+            setRelayUrls(relays);
+
+            try {
+                log("Calcolo hash SHA-256 del file...");
+                const fileHash = await computeSHA256(file);
+
+                log("Creazione richiesta autorizzazione Blossom (Kind 24242)...");
+                const authExpiration = Math.floor(Date.now() / 1000) + 300;
+                const unsignedAuth = {
+                    kind: 24242,
+                    created_at: Math.floor(Date.now() / 1000),
+                    tags: [
+                        ["t", "upload"],
+                        ["x", fileHash],
+                        ["expiration", authExpiration.toString()]
+                    ],
+                    content: "Upload authorization for story media",
+                    pubkey: signerManager.userPubkey
+                };
+
+                const signedAuth = await signerManager.signEvent(unsignedAuth);
+                if (!signedAuth) return;
+
+                const authHeader = "Nostr " + btagsToBase64OrCustom(signedAuth); 
+                const authHeaderFinal = "Nostr " + btoa(JSON.stringify(signedAuth));
+
+                log(`Caricamento su Blossom (${blossomServer}/upload)...`);
+                const uploadRes = await fetch(`${blossomServer}/upload`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': authHeaderFinal,
+                        'Content-Type': file.type,
+                        'X-SHA-256': fileHash
+                    },
+                    body: file
+                });
+
+                if (!uploadRes.ok) throw new Error(`Errore upload Blossom: ${uploadRes.statusText}`);
+                const resJson = await uploadRes.json();
+                const mediaUrl = resJson.url || `${blossomServer}/${fileHash}.${file.name.split('.').pop()}`;
+                log(`Upload completato! URL: ${mediaUrl}`);
+                const now = Math.floor(Date.now() / 1000);
+                const newExpiration = now + (24 * 60 * 60); 
+
+                let tagsToUse = [];
+                let existingContentTexts = [];
+
+                if (currentActiveStoryEvent) {
+                    log("Integrazione del nuovo elemento nella Story esistente...");
+                    tagsToUse = currentActiveStoryEvent.tags.filter(t => t[0] !== 'd' && t[0] !== 'expiration');
+                    if (currentActiveStoryEvent.content) {
+                        existingContentTexts.push(currentActiveStoryEvent.content);
+                    }
+                } else {
+                    log("Creazione di una nuova Story da zero...");
+                }
+
+                tagsToUse.unshift(["d", STORY_IDENTIFIER]);
+                tagsToUse.push(["expiration", newExpiration.toString()]);
+                const mediaTagType = file.type.startsWith('video') ? 'video' : file.type.startsWith('audio') ? 'audio' : 'image';
+                tagsToUse.push(["imeta", `url ${mediaUrl}`, `m ${file.type}`, `x ${fileHash}`, `size ${file.size}`]);
+                tagsToUse.push([mediaTagType, mediaUrl, fileHash]);
+
+                if (caption) {
+                    tagsToUse.push(["title", caption]);
+                    existingContentTexts.push(caption);
+                }
+
+                const finalContent = existingContentTexts.join(" | ") || "Nostr Story";
+
+                const unsignedStory = {
+                    kind: 31020,
+                    created_at: now,
+                    tags: tagsToUse,
+                    content: finalContent,
+                    pubkey: signerManager.userPubkey
+                };
+
+                log("Firma del nuovo evento Kind 31020 aggiornato...");
+                const signedEvent = await signerManager.signEvent(unsignedStory);
+                if (!signedEvent) return;
+
+                log(`Invio Story Kind 31020 ai relay configurati...`);
+                const pool = new window.NostrTools.SimplePool();
+                const pubs = pool.publish(relays, signedEvent);
+                
+                await Promise.allSettled(pubs);
+                pool.close(relays);
+
+                log(`🎉 Story aggiornata con successo con il nuovo elemento! Scadenza prolungata di 24h.`);
+                currentActiveStoryEvent = signedEvent; 
+                document.getElementById('story-status-info').innerText = "Attiva (Aggiornata adesso)";
+                cleanForm();
+
+            } catch (err) {
+                log(`❌ Errore: ${err.message}`);
+                console.error(err);
+            }
+        };
+    </script>
+</body>
+</html>
