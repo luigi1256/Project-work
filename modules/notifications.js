@@ -213,7 +213,7 @@ function appendNotification(event, currentPubkey) {
     <div class="notification-text">${actionTitle}</div>
     ${contentSnippet}
     <div class="notification-footer">
-      <a href="note_view.html" class="notification-link" data-eventid="${event.id}">Open here &rarr;</a>
+      <a href="Note_view.html" class="notification-link" data-eventid="${event.id}">Open here &rarr;</a>
     </div>
   `;
 
