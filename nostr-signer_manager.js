@@ -217,7 +217,7 @@ export class NostrSignerManager {
             const intentUrl = `nostrsigner:${encodeURIComponent(eventJson)}?type=sign_event&callbackUrl=${callbackUrl}`;
             
             window.location.href = intentUrl;
-            return null; // Il flusso viene interrotto dal redirect di sistema
+            return null; 
         }
 
         // Metodo 3: NIP-46 (NostrConnect / Bunker)
@@ -259,7 +259,6 @@ export class NostrSignerManager {
     const clientSecretKey = this.activeSession.clientSecretKey;
     const remotePubkey = this.activeSession.remotePubkey;
 
-    // Controllo finale di sicurezza: se è ancora vuoto o non ha lunghezza 32, blocchiamo con un errore chiaro
     if (!clientSecretKey || clientSecretKey.length !== 32) {
         throw new Error(`Client Secret Key is invalid or of the wrong length (${clientSecretKey ? clientSecretKey.length : 'undefined'}). Esegui il reset della sessione.`);
     }
@@ -339,7 +338,6 @@ export class NostrSignerManager {
 }
     }
 
-    // --- Gestione Callback aggiornata (Login e Firma NIP-55) --
 
     handleCallback(onLoginSuccess, onSignSuccess) {
     const search = window.location.search || '';
@@ -348,7 +346,6 @@ export class NostrSignerManager {
     let pubkey = urlParams.get('pubkey') || urlParams.get('result');
     const error = urlParams.get('error');
 
-    // Formato non standard: ?nostr_callback=nip55_login<pubkey>
     if (callbackType && callbackType.startsWith('nip55_login') && callbackType !== 'nip55_login') {
         pubkey = callbackType.slice('nip55_login'.length);
         callbackType = 'nip55_login';

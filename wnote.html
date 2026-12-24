@@ -222,17 +222,20 @@ return noteEvent;
       if (!unsignedEvent) return;
 
       signedEvent = await signerManager.signEvent(unsignedEvent);
-      if (signedEvent) {
-        if (outputElement) {
-          outputElement.textContent = JSON.stringify(signedEvent, null, 2);
-        }
-        btnSign.classList.remove('active');
-        btnPublish.disabled = false;
-        alert("Note signed locally successfully!");
+      if (!signedEvent || !signedEvent.sig) {
+        throw new Error('Firma mancante o annullata dal signer');
       }
+
+      if (outputElement) {
+        outputElement.textContent = JSON.stringify(signedEvent, null, 2);
+      }
+      btnSign.classList.remove('active');
+      btnPublish.disabled = false;
+      alert("Note signed locally successfully!");
     } catch (e) {
       console.error(e);
-      alert("Signature error");
+      btnPublish.disabled = true;
+      alert(`Signature error: ${e?.message || e}`);
     } finally {
       btnSign.disabled = false;
     }
@@ -244,10 +247,21 @@ return noteEvent;
       return;
     }
 
+    const relayTextArea = document.getElementById('relay-urls');
+    const activeRelays = relayTextArea
+      ? relayTextArea.value.split('\n').map(u => u.trim()).filter(Boolean)
+      : relayUrls;
+
+    if (!activeRelays.length) {
+      alert("Nessun relay configurato.");
+      return;
+    }
+
     btnPublish.disabled = true;
     try {
-      const results = await publishEventToRelays(signedEvent);
-      const successCount = results.filter(r => r.success).length;
+      const results = await publishEventToRelays(signedEvent, activeRelays);
+      const list = Array.isArray(results) ? results : [];
+      const successCount = list.filter(r => r && r.success).length;
 
       if (successCount > 0) {
         alert(`Note successfully published on ${successCount} relay!`);
@@ -256,17 +270,16 @@ return noteEvent;
         signedEvent = null;
         btnPublish.disabled = true;
       } else {
+        console.warn('Publish results:', list);
         alert("No relay accepted. Check the console.");
         btnPublish.disabled = false;
       }
     } catch (err) {
       console.error("Error publishing:", err);
-      alert("Relay connection error.");
+      alert(`Relay connection error: ${err?.message || err}`);
       btnPublish.disabled = false;
     }
   });
-
-
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
     </script>
 </body>
