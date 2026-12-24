@@ -163,7 +163,7 @@ wss://nos.lol</textarea>
     while ((match = hashtagRegex.exec(content)) !== null) {
       const hashtag = match[1];
       if (!tags.some(t => t[0] === 't' && t[1] === hashtag)) {
-        tags.push(['t', hashtag]);
+        tags.push(['t', hashtag.toLowerCase()]);
       }
     }
 
