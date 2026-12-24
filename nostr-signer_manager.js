@@ -339,41 +339,80 @@ export class NostrSignerManager {
 }
     }
 
-    // --- Gestione Callback aggiornata (Login e Firma NIP-55) ---
+    // --- Gestione Callback aggiornata (Login e Firma NIP-55) --
+
     handleCallback(onLoginSuccess, onSignSuccess) {
-        const urlParams = new URLSearchParams(window.location.search);
-        
-        // Ritorno login
-        if (urlParams.get('nostr_callback') === 'nip55_login') {
-            const pubkey = urlParams.get('pubkey');
-            const error = urlParams.get('error');
-            if (pubkey) {
-                this.userPubkey = pubkey;
-                this.activeMethod = 'NIP-55';
-                localStorage.setItem('nostr_user_pubkey', pubkey);
-                localStorage.setItem('nostr_active_method', 'NIP-55');
-                if (onLoginSuccess) onLoginSuccess('NIP-55', pubkey);
-            } else if (error && onLoginSuccess) {
-                onLoginSuccess('NIP-55', null, new Error(error));
+    const search = window.location.search || '';
+    const urlParams = new URLSearchParams(search);
+    let callbackType = urlParams.get('nostr_callback') || urlParams.get('nostr-callback');
+    let pubkey = urlParams.get('pubkey') || urlParams.get('result');
+    const error = urlParams.get('error');
+
+    // Formato non standard: ?nostr_callback=nip55_login<pubkey>
+    if (callbackType && callbackType.startsWith('nip55_login') && callbackType !== 'nip55_login') {
+        pubkey = callbackType.slice('nip55_login'.length);
+        callbackType = 'nip55_login';
+    }
+
+    if (!callbackType) {
+        const match = search.match(/[?&]nostr[_-]callback=nip55_login([0-9a-fA-F]{64})/);
+        if (match) {
+            callbackType = 'nip55_login';
+            pubkey = match[1];
+        }
+    }
+
+    if (callbackType === 'nip55_login') {
+        window.history.replaceState({}, '', window.location.pathname);
+
+        if (pubkey) {
+            this.userPubkey = pubkey;
+            this.activeMethod = 'NIP-55';
+            localStorage.setItem('nostr_user_pubkey', pubkey);
+            localStorage.setItem('nostr_active_method', 'NIP-55');
+            if (onLoginSuccess) onLoginSuccess('NIP-55', pubkey);
+        } else if (error && onLoginSuccess) {
+            onLoginSuccess('NIP-55', null, new Error(error));
+        }
+        return;
+    }
+
+    if (callbackType === 'nip55_sign') {
+        const rawEvent = urlParams.get('event');
+        const signature = urlParams.get('signature') || urlParams.get('result');
+        const pendingJson = sessionStorage.getItem('nostr_pending_event');
+        sessionStorage.removeItem('nostr_pending_event');
+        window.history.replaceState({}, '', window.location.pathname);
+
+        if (rawEvent) {
+            try {
+                const signedEvent = JSON.parse(rawEvent);
+                if (onSignSuccess) onSignSuccess(signedEvent);
+                return;
+            } catch (e) {
+                if (onSignSuccess) onSignSuccess(null, e);
+                return;
             }
         }
 
-        // Ritorno firma NIP-55
-        if (urlParams.get('nostr_callback') === 'nip55_sign') {
-            const signedEventParam = urlParams.get('event') || urlParams.get('signature');
-            const error = urlParams.get('error');
-            if (signedEventParam) {
-                try {
-                    const signedEvent = typeof signedEventParam === 'string' ? JSON.parse(signedEventParam) : signedEventParam;
-                    if (onSignSuccess) onSignSuccess(signedEvent);
-                } catch (e) {
-                    if (onSignSuccess) onSignSuccess(null, e);
-                }
-            } else if (error && onSignSuccess) {
-                onSignSuccess(null, new Error(error));
+        if (signature && pendingJson) {
+            try {
+                const unsigned = JSON.parse(pendingJson);
+                const signedEvent = { ...unsigned, sig: signature };
+                if (onSignSuccess) onSignSuccess(signedEvent);
+                return;
+            } catch (e) {
+                if (onSignSuccess) onSignSuccess(null, e);
+                return;
             }
         }
+
+        if (error && onSignSuccess) {
+            onSignSuccess(null, new Error(error));
+        }
     }
+}
+
 
     // --- Logout ---
     logout() {
