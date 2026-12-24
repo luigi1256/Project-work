@@ -244,19 +244,9 @@ return noteEvent;
       return;
     }
 
-    const relayTextArea = document.getElementById('relay-urls');
-    const activeRelays = relayTextArea
-      ? relayTextArea.value.split('\n').map(u => u.trim()).filter(Boolean)
-      : relayUrls;
-
-    if (!activeRelays.length) {
-      alert("Nessun relay configurato.");
-      return;
-    }
-
     btnPublish.disabled = true;
     try {
-      const results = await publishEventToRelays(signedEvent, activeRelays);
+      const results = await publishEventToRelays(signedEvent);
       const list = Array.isArray(results) ? results : [];
       const successCount = list.filter(r => r && r.success).length;
 
