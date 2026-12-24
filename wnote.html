@@ -222,20 +222,17 @@ return noteEvent;
       if (!unsignedEvent) return;
 
       signedEvent = await signerManager.signEvent(unsignedEvent);
-      if (!signedEvent || !signedEvent.sig) {
-        throw new Error('Firma mancante o annullata dal signer');
+      if (signedEvent) {
+        if (outputElement) {
+          outputElement.textContent = JSON.stringify(signedEvent, null, 2);
+        }
+        btnSign.classList.remove('active');
+        btnPublish.disabled = false;
+        alert("Note signed locally successfully!");
       }
-
-      if (outputElement) {
-        outputElement.textContent = JSON.stringify(signedEvent, null, 2);
-      }
-      btnSign.classList.remove('active');
-      btnPublish.disabled = false;
-      alert("Note signed locally successfully!");
     } catch (e) {
       console.error(e);
-      btnPublish.disabled = true;
-      alert(`Signature error: ${e?.message || e}`);
+      alert("Signature error");
     } finally {
       btnSign.disabled = false;
     }
