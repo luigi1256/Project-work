@@ -119,13 +119,24 @@ wss://nos.lol</textarea>
   let signedEvent = null;
   const signerManager = new NostrSignerManager();                
   const btnPublish = document.getElementById('btn-publish');
-  
+
   document.addEventListener('DOMContentLoaded', () => {
-    initHeader()             
+    initHeader({ onSignSuccess: applySignedEvent });        
     set_relay_nip65();       
     discovery_relay();       
     updateRelayUI(relayUrls);
   });
+
+  const savedSigned = localStorage.getItem('nostr_pending_signed_event');
+    if (savedSigned) {
+      try {
+        const parsed = JSON.parse(savedSigned);
+        localStorage.removeItem('nostr_pending_signed_event');
+        applySignedEvent(parsed);
+      } catch (e) {
+        console.error('Errore ripristino evento firmato NIP-55:', e);
+      }
+    }
 
   const addRelayBtn = document.getElementById('add-relay-btn');
   const newRelayInput = document.getElementById('new-relay');
@@ -154,7 +165,19 @@ wss://nos.lol</textarea>
       }
     });
   }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+
+  function applySignedEvent(ev) {
+    if (!ev || !ev.sig || !ev.pubkey || typeof ev.kind !== 'number') return;
+    signedEvent = ev;
+    if (outputElement) outputElement.textContent = JSON.stringify(signedEvent, null, 2);
+    if (btnPublish) btnPublish.disabled = false;
+  }
+
+  window.addEventListener('nostr:nip55-signed', (e) => {
+    localStorage.removeItem('nostr_pending_signed_event');
+    applySignedEvent(e.detail);
+  });
+
   function parseContentAndBuildTags(content) {
     const tags = [];
 

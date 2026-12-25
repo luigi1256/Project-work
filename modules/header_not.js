@@ -9,11 +9,10 @@ export function initHeader() {
     const menuBox = document.getElementById('signer-menu-box');                         
     const statusEl = document.getElementById('user-status');                            
     const btnLogout = document.getElementById('btn-logout');                            
-
-    // Se per caso in una pagina manca l'header, evita errori bloccanti
+    const { onSignSuccess } = options;
+    
     if (!menuBtn) return;
 
-    // Toggle menu a tendina
     menuBtn.addEventListener('click', (e) => {                                     
       e.stopPropagation();                                                         
       menuBox.style.display = menuBox.style.display === 'block' ? 'none' : 'block';    
@@ -38,11 +37,27 @@ export function initHeader() {
       }                                                                             
     }                                                                       
 
-    // Controllo sessione all'avvio
-    signerManager.handleCallback((method, pubkey, err) => {                                                    
-        if (pubkey) updateUIState(method, pubkey);                                   
-        else if (err) alert("Errore login NIP-55: " + err.message);                
-    });                                                                               
+    signerManager.handleCallback(
+        (method, pubkey, err) => {
+            if (pubkey) updateUIState(method, pubkey);
+            else if (err) alert("Errore login NIP-55: " + err.message);
+        },
+        (signedEvent, err) => {
+            if (err) {
+                alert("Errore firma NIP-55: " + err.message);
+                return;
+            }
+            if (signedEvent) {
+                try {
+                    localStorage.setItem('nostr_pending_signed_event', JSON.stringify(signedEvent));
+                } catch (_) {}
+                if (typeof onSignSuccess === 'function') {
+                    onSignSuccess(signedEvent);
+                }
+                window.dispatchEvent(new CustomEvent('nostr:nip55-signed', { detail: signedEvent }));
+            }
+        }
+    );                      
 
     if (signerManager.userPubkey && signerManager.activeMethod) {                    
         updateUIState(signerManager.activeMethod, signerManager.userPubkey);        
