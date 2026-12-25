@@ -208,17 +208,20 @@ export class NostrSignerManager {
 
         // Metodo 2: NIP-55 (Amber Android - Richiede redirect)
         if (this.activeMethod === 'NIP-55') {
-            if (!unsignedEvent.pubkey && this.userPubkey) {
-                unsignedEvent.pubkey = this.userPubkey;
-            }
-            const eventJson = JSON.stringify(unsignedEvent);
-            const baseUrl = window.location.href.split('?')[0];
-            const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_sign`);
-            const intentUrl = `nostrsigner:${encodeURIComponent(eventJson)}?type=sign_event&callbackUrl=${callbackUrl}`;
-            
-            window.location.href = intentUrl;
-            return null; 
+        if (!unsignedEvent.pubkey && this.userPubkey) {
+            unsignedEvent.pubkey = this.userPubkey;
         }
+        const eventJson = JSON.stringify(unsignedEvent);
+        sessionStorage.setItem('nostr_pending_event', eventJson);
+    
+        const baseUrl = window.location.href.split('?')[0];
+        const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_sign`);
+        const intentUrl = `nostrsigner:${encodeURIComponent(eventJson)}?type=sign_event&callbackUrl=${callbackUrl}`;
+    
+        window.location.href = intentUrl;
+        return null;
+}
+
 
         // Metodo 3: NIP-46 (NostrConnect / Bunker)
      if (this.activeMethod === 'NostrConnect') {
@@ -373,43 +376,46 @@ export class NostrSignerManager {
         }
         return;
     }
-
     if (callbackType === 'nip55_sign') {
-        const rawEvent = urlParams.get('event');
-        const signature = urlParams.get('signature') || urlParams.get('result');
-        const pendingJson = sessionStorage.getItem('nostr_pending_event');
-        sessionStorage.removeItem('nostr_pending_event');
-        window.history.replaceState({}, '', window.location.pathname);
+    const rawEvent = urlParams.get('event');
+    const signature = urlParams.get('signature') || urlParams.get('result');
+    const pendingJson = sessionStorage.getItem('nostr_pending_event');
+    sessionStorage.removeItem('nostr_pending_event');
+    window.history.replaceState({}, '', window.location.pathname);
 
-        if (rawEvent) {
-            try {
-                const signedEvent = JSON.parse(rawEvent);
-                if (onSignSuccess) onSignSuccess(signedEvent);
-                return;
-            } catch (e) {
-                if (onSignSuccess) onSignSuccess(null, e);
-                return;
-            }
+    if (rawEvent) {
+        try {
+            const decoded = rawEvent.startsWith('{') ? rawEvent : decodeURIComponent(rawEvent);
+            const signedEvent = JSON.parse(decoded);
+            localStorage.setItem('nostr_pending_signed_event', JSON.stringify(signedEvent));
+            if (onSignSuccess) onSignSuccess(signedEvent);
+            return;
+        } catch (e) {
+            if (onSignSuccess) onSignSuccess(null, e);
+            return;
         }
+    }
 
-        if (signature && pendingJson) {
-            try {
-                const unsigned = JSON.parse(pendingJson);
-                const signedEvent = { ...unsigned, sig: signature };
-                if (onSignSuccess) onSignSuccess(signedEvent);
-                return;
-            } catch (e) {
-                if (onSignSuccess) onSignSuccess(null, e);
-                return;
-            }
+    if (signature && pendingJson) {
+        try {
+            const unsigned = JSON.parse(pendingJson);
+            const pubkey = unsigned.pubkey || this.userPubkey;
+            const signedEvent = { ...unsigned, pubkey, sig: signature };
+            localStorage.setItem('nostr_pending_signed_event', JSON.stringify(signedEvent));
+            if (onSignSuccess) onSignSuccess(signedEvent);
+            return;
+        } catch (e) {
+            if (onSignSuccess) onSignSuccess(null, e);
+            return;
         }
+    }
 
-        if (error && onSignSuccess) {
-            onSignSuccess(null, new Error(error));
-        }
+    if (error && onSignSuccess) {
+        onSignSuccess(null, new Error(error));
     }
 }
 
+}
 
     // --- Logout ---
     logout() {
