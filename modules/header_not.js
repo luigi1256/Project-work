@@ -1,7 +1,7 @@
 import { NostrSignerManager } from '../nostr-signer_manager.js';
 import { userPubkey } from './shared.js';
 
-export function initHeader() {
+export function initHeader(options = {}) {
     const signerManager = new NostrSignerManager();   
     const qrBox = document.getElementById('qr-box');                                    
     const qrDiv = document.getElementById('qrcode');                                    
@@ -9,8 +9,8 @@ export function initHeader() {
     const menuBox = document.getElementById('signer-menu-box');                         
     const statusEl = document.getElementById('user-status');                            
     const btnLogout = document.getElementById('btn-logout');                            
-    const { onSignSuccess } = options;
-    
+    const { onSignSuccess } = options || {};
+  
     if (!menuBtn) return;
 
     menuBtn.addEventListener('click', (e) => {                                     
@@ -22,7 +22,6 @@ export function initHeader() {
       if (menuBox) menuBox.style.display = 'none';                                     
     });                                                                            
 
-    // Funzione aggiornamento UI
     function updateUIState(method, pubkey) {                                            
       if (pubkey) {                
         signerManager.userPubkey=pubkey                                                   

@@ -121,22 +121,22 @@ wss://nos.lol</textarea>
   const btnPublish = document.getElementById('btn-publish');
 
   document.addEventListener('DOMContentLoaded', () => {
-    initHeader({ onSignSuccess: applySignedEvent });        
-    set_relay_nip65();       
-    discovery_relay();       
-    updateRelayUI(relayUrls);
-  });
+  initHeader({ onSignSuccess: applySignedEvent });
+  set_relay_nip65();
+  discovery_relay();
+  updateRelayUI(relayUrls);
 
   const savedSigned = localStorage.getItem('nostr_pending_signed_event');
-    if (savedSigned) {
-      try {
-        const parsed = JSON.parse(savedSigned);
-        localStorage.removeItem('nostr_pending_signed_event');
-        applySignedEvent(parsed);
-      } catch (e) {
-        console.error('Errore ripristino evento firmato NIP-55:', e);
-      }
+  if (savedSigned) {
+    try {
+      const parsed = JSON.parse(savedSigned);
+      localStorage.removeItem('nostr_pending_signed_event');
+      applySignedEvent(parsed);
+    } catch (e) {
+      console.error('Errore ripristino evento firmato NIP-55:', e);
     }
+  }
+});
 
   const addRelayBtn = document.getElementById('add-relay-btn');
   const newRelayInput = document.getElementById('new-relay');
@@ -174,9 +174,9 @@ wss://nos.lol</textarea>
   }
 
   window.addEventListener('nostr:nip55-signed', (e) => {
-    localStorage.removeItem('nostr_pending_signed_event');
-    applySignedEvent(e.detail);
-  });
+  localStorage.removeItem('nostr_pending_signed_event');
+  applySignedEvent(e.detail);
+});
 
   function parseContentAndBuildTags(content) {
     const tags = [];
