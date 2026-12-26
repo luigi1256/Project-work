@@ -24,6 +24,11 @@ export class NostrSignerManager {
         this.activeMethod = localStorage.getItem('nostr_active_method') || null;
         this.userPubkey = localStorage.getItem('nostr_user_pubkey') || null;
     }
+    _buildNip55Callback(kind, extraQuery = '') {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const sep = extraQuery ? `&${extraQuery}` : '';
+    return encodeURIComponent(`${baseUrl}?nostr_callback=${kind}${sep}&result=`);
+    }
     
 
     // --- 1. NIP-07 (Estensione Browser) ---
@@ -41,14 +46,12 @@ export class NostrSignerManager {
 
     // --- 2. NIP-55 (Amber Android) ---
     connectNip55() {
-        this.activeMethod = 'NIP-55';
-        localStorage.setItem('nostr_active_method', 'NIP-55');
-        
-        const baseUrl = window.location.href.split('?')[0];
-        const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_login`);
-        const intentUrl = `nostrsigner:?type=get_public_key&callbackUrl=${callbackUrl}`;
-        
-        window.location.href = intentUrl;
+    this.activeMethod = 'NIP-55';
+    localStorage.setItem('nostr_active_method', 'NIP-55');
+
+    const callbackUrl = this._buildNip55Callback('nip55_login');
+    const intentUrl = `nostrsigner:?type=get_public_key&callbackUrl=${callbackUrl}`;
+    window.location.href = intentUrl;
     }
 
     // --- 3. NIP-46 (NostrConnect / QR) ---
@@ -208,25 +211,31 @@ export class NostrSignerManager {
 
         // Metodo 2: NIP-55 (Amber Android - Richiede redirect)
         if (this.activeMethod === 'NIP-55') {
-            if (!unsignedEvent.pubkey && this.userPubkey) {
-                unsignedEvent.pubkey = this.userPubkey;
-            }
-            const eventJson = JSON.stringify(unsignedEvent);
-            sessionStorage.setItem('nostr_pending_event', eventJson);
-        
+            const unsigned = {
+                ...unsignedEvent,
+                pubkey: unsignedEvent.pubkey || this.userPubkey
+            };
+            const eventJson = JSON.stringify(unsigned);
             const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        
+            sessionStorage.setItem('nostr_pending_event', eventJson);
             sessionStorage.setItem('nostr_pending_sign_req', reqId);
         
-            const baseUrl = window.location.href.split('?')[0];
-            const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_sign&req=${reqId}`);
-            const intentUrl =
-                `nostrsigner:${encodeURIComponent(eventJson)}` +
-                `?compressionType=none&returnType=signature&type=sign_event&callbackUrl=${callbackUrl}`;
+            const callbackUrl = this._buildNip55Callback('nip55_sign', `req=${encodeURIComponent(reqId)}`);
+            const params = new URLSearchParams({
+                type: 'sign_event',
+                compressionType: 'none',
+                returnType: 'event',
+                callbackUrl: decodeURIComponent(callbackUrl)
+            });
+            if (this.userPubkey) {
+                params.set('current_user', this.userPubkey);
+            }
         
+            const intentUrl = `nostrsigner:${encodeURIComponent(eventJson)}?${params.toString()}`;
             window.location.href = intentUrl;
             return new Promise(() => {});
         }
-
 
         // Metodo 3: NIP-46 (NostrConnect / Bunker)
      if (this.activeMethod === 'NostrConnect') {
@@ -381,38 +390,52 @@ export class NostrSignerManager {
         }
         return;
     }
+
     if (callbackType === 'nip55_sign') {
     const rawEvent = urlParams.get('event');
-    const signature = urlParams.get('signature') || urlParams.get('result');
+    const rawResult = urlParams.get('result') || urlParams.get('signature');
+    const reqId = urlParams.get('req');
+    const expectedReq = sessionStorage.getItem('nostr_pending_sign_req');
     const pendingJson = sessionStorage.getItem('nostr_pending_event');
+
     sessionStorage.removeItem('nostr_pending_event');
+    sessionStorage.removeItem('nostr_pending_sign_req');
     window.history.replaceState({}, '', window.location.pathname);
 
-    if (rawEvent) {
-        try {
-            const decoded = rawEvent.startsWith('{') ? rawEvent : decodeURIComponent(rawEvent);
-            const signedEvent = JSON.parse(decoded);
-            localStorage.setItem('nostr_pending_signed_event', JSON.stringify(signedEvent));
-            if (onSignSuccess) onSignSuccess(signedEvent);
-            return;
-        } catch (e) {
-            if (onSignSuccess) onSignSuccess(null, e);
-            return;
-        }
+    if (expectedReq && reqId && reqId !== expectedReq) {
+        if (onSignSuccess) onSignSuccess(null, new Error('Callback NIP-55 non corrispondente alla richiesta.'));
+        return;
     }
 
-    if (signature && pendingJson) {
-        try {
-            const unsigned = JSON.parse(pendingJson);
-            const pubkey = unsigned.pubkey || this.userPubkey;
-            const signedEvent = { ...unsigned, pubkey, sig: signature };
-            localStorage.setItem('nostr_pending_signed_event', JSON.stringify(signedEvent));
+    if (rawResult && rawResult.startsWith('Signer1')) {
+        if (onSignSuccess) onSignSuccess(null, new Error('Risposta NIP-55 compressa (gzip) non supportata dal client.'));
+        return;
+    }
+
+    try {
+        if (rawEvent) {
+            const signedEvent = JSON.parse(rawEvent.startsWith('{') ? rawEvent : decodeURIComponent(rawEvent));
             if (onSignSuccess) onSignSuccess(signedEvent);
             return;
-        } catch (e) {
-            if (onSignSuccess) onSignSuccess(null, e);
+        }
+        if (rawResult && rawResult.trim().startsWith('{')) {
+            const signedEvent = JSON.parse(rawResult);
+            if (onSignSuccess) onSignSuccess(signedEvent);
             return;
         }
+        if (rawResult && pendingJson) {
+            const unsigned = JSON.parse(pendingJson);
+            const signedEvent = {
+                ...unsigned,
+                pubkey: unsigned.pubkey || this.userPubkey,
+                sig: rawResult.trim()
+            };
+            if (onSignSuccess) onSignSuccess(signedEvent);
+            return;
+        }
+    } catch (e) {
+        if (onSignSuccess) onSignSuccess(null, e);
+        return;
     }
 
     if (error && onSignSuccess) {
