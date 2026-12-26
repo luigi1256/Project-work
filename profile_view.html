@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — Publisher Studio</title>
+
+  <link rel="stylesheet" href="./theme/style_theme.css">
+  <script src="./theme/theme_one.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://unpkg.com/nostr-tools/lib/nostr.bundle.js"></script>
+
+  <style>
+    .feed-scroll {
+      max-height: 64vh;
+      overflow-y: auto;
+      padding-right: 0.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: rgb(126 34 206 / 0.7) rgb(24 24 27);
+    }
+
+    .feed-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .feed-scroll::-webkit-scrollbar-track {
+      background: rgb(24 24 27);
+    }
+
+    .feed-scroll::-webkit-scrollbar-thumb {
+      background: rgb(126 34 206 / 0.75);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
+
+  <div class="max-w-4xl mx-auto px-4 py-8">
+
+    <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 mb-6">
+      <a href="index.html" class="inline-flex items-center justify-center gap-2 text-xs border border-purple-800/60 px-3 py-1.5 hover:underline hover:bg-purple-950/60 font-mono">
+        ← Workspace
+      </a>
+
+      <div class="flex gap-2">
+        <input
+          type="text"
+          id="search-npub-input"
+          placeholder="search by npub or name..."
+          class="bg-zinc-900 border border-zinc-800 text-xs px-3 py-1.5 text-zinc-200 font-mono focus:outline-none focus:border-purple-600 w-full sm:w-64"
+        >
+        <button
+          id="btn-quick-search"
+          type="button"
+          class="bg-zinc-900 border border-zinc-800 text-xs text-purple-400 px-3 py-1.5 font-mono hover:bg-zinc-800 transition-colors cursor-pointer"
+        >Go!</button>
+      </div>
+    </div>
+
+    <div id="profile-container" class="bg-zinc-900 border border-zinc-800 p-5 mb-6 shadow-lg">
+      <div class="animate-pulse flex items-center gap-4">
+        <div class="bg-zinc-800 h-14 w-14 shrink-0"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-4 bg-zinc-800 w-1/2"></div>
+          <div class="h-3 bg-zinc-800 w-3/4"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-[190px_1fr] gap-4 items-start">
+      <nav class="flex md:flex-col gap-1.5 overflow-x-auto pb-2 md:pb-0 md:sticky md:top-6" role="tablist" aria-label="Tipi di evento">
+        <button data-tab="notes" id="tab-notes" role="tab" class="tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-purple-400 bg-zinc-900/80 border-l-2 border-purple-400 transition-colors cursor-pointer shrink-0">💬 Note (1)</button>
+        <button data-tab="likes" id="tab-likes" role="tab" class="tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-zinc-400 hover:text-zinc-200 border-l-2 border-transparent transition-colors cursor-pointer shrink-0">❤️ Likes (7)</button>
+        <button data-tab="reposts" id="tab-reposts" role="tab" class="tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-zinc-400 hover:text-zinc-200 border-l-2 border-transparent transition-colors cursor-pointer shrink-0">🔁 Repost (6/16)</button>
+        <button data-tab="articles" id="tab-articles" role="tab" class="tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-zinc-400 hover:text-zinc-200 border-l-2 border-transparent transition-colors cursor-pointer shrink-0">📰 Articles (30023)</button>
+      </nav>
+
+      <div id="content-container" class="feed-scroll space-y-3 min-w-0">
+        <div class="text-zinc-500 text-sm text-center py-8 font-mono">Select a tab...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const SEARCH_INDEX_KEY = 'nostr_search_index';
+    const PAGE_SIZE = 10;
+    const defaultRelays = [
+      'wss://offchain.pub/',
+      'wss://nos.lol',
+      'wss://relay.primal.net',
+      'wss://purplepag.es'
+    ];
+
+    const TAB_KINDS = {
+      notes: [1],
+      likes: [7],
+      reposts: [6, 16],
+      articles: [30023]
+    };
+
+    let currentPubkey = '';
+    let globalPool = null;
+    let cachedNpub = '';
+    let profileUserData = {};
+    let activeTab = 'notes';
+    let isLoadingPage = false;
+
+    const tabState = {
+      notes: { items: [], ids: new Set(), hasMore: true, oldestAt: null },
+      likes: { items: [], ids: new Set(), hasMore: true, oldestAt: null },
+      reposts: { items: [], ids: new Set(), hasMore: true, oldestAt: null },
+      articles: { items: [], ids: new Set(), hasMore: true, oldestAt: null }
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function sanitizeUrl(url) {
+      if (!url) return '';
+      const trimmed = String(url).trim();
+      if (/^(https?:\/\/|wss?:\/\/)/i.test(trimmed)) return trimmed;
+      return '';
+    }
+
+    function getParam(name) {
+      return new URLSearchParams(window.location.search).get(name);
+    }
+
+    function decodeToPubkey(input) {
+      const nip19 = window.NostrTools?.nip19;
+      if (!input) return '';
+      if (input.startsWith('npub') && nip19) return nip19.decode(input).data;
+      if (input.startsWith('nprofile') && nip19) return nip19.decode(input).data.pubkey;
+      return input;
+    }
+
+    function renderProfileHeader(profile, npub) {
+      const name = profile.display_name || profile.name || npub.slice(0, 12) + '...';
+      const picture = sanitizeUrl(profile.picture) || 'https://www.gravatar.com/avatar/?d=mp';
+
+      document.getElementById('profile-container').innerHTML = `
+        <div class="flex items-center gap-4">
+          <img src="${picture}" alt="Avatar" class="w-14 h-14 object-cover border border-zinc-700 bg-zinc-800 shrink-0">
+          <div class="min-w-0 flex-1">
+            <h1 class="text-lg font-bold truncate">${escapeHtml(name)}</h1>
+            <div class="flex items-center gap-2 mt-1">
+              <p class="text-xs font-mono text-zinc-400 truncate">${escapeHtml(npub)}</p>
+              <button id="btn-copy-npub" type="button" class="text-[10px] font-mono bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 px-2 py-0.5 cursor-pointer shrink-0">Copy</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-copy-npub')?.addEventListener('click', async () => {
+        if (!cachedNpub) return;
+        await navigator.clipboard.writeText(cachedNpub);
+        const btn = document.getElementById('btn-copy-npub');
+        if (btn) btn.textContent = 'Copied!';
+      });
+    }
+
+    function renderNoteCard(note, nameUser, avatar) {
+      const date = new Date(note.created_at * 1000).toLocaleDateString('it-IT', {
+        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+      let nevent = note.id;
+      try {
+        nevent = window.NostrTools.nip19.neventEncode({ id: note.id, relays: defaultRelays.slice(0, 2) });
+      } catch (_) {}
+
+      const href = `Note_view.html?${new URLSearchParams({ nevent, id: note.id, author: note.pubkey }).toString()}`;
+
+      return `
+        <a href="${href}" class="bg-zinc-900 border border-zinc-800 p-4 flex gap-3.5 hover:border-purple-700/70 transition-colors block">
+          <img src="${avatar}" class="w-9 h-9 object-cover border border-zinc-700 bg-zinc-800 shrink-0" alt="Avatar">
+          <div class="flex-1 min-w-0">
+            <div class="flex justify-between items-center gap-2 mb-1.5">
+              <span class="text-xs font-bold text-zinc-200 font-mono truncate">${nameUser}</span>
+              <span class="text-xs text-zinc-500 font-mono shrink-0">${date}</span>
+            </div>
+            <p class="text-sm text-zinc-200 whitespace-pre-wrap break-words line-clamp-3">${escapeHtml(note.content)}</p>
+            <div class="mt-2.5 text-xs font-mono text-purple-400">Open note →</div>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderLikeCard(like) {
+      const date = new Date(like.created_at * 1000).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+      const eTag = like.tags?.find((t) => t[0] === 'e');
+      const targetId = eTag?.[1] || '';
+      const relay = eTag?.[2] || '';
+      let nevent = targetId;
+      if (targetId && window.NostrTools?.nip19) {
+        try {
+          nevent = window.NostrTools.nip19.neventEncode({ id: targetId, relays: relay ? [relay] : [] });
+        } catch (_) {}
+      }
+
+      const params = new URLSearchParams({
+        likeId: like.id,
+        id: targetId,
+        nevent,
+        author: like.pubkey
+      });
+      const href = `Like_view.html?${params.toString()}`;
+
+      return `
+        <a href="${href}" class="bg-zinc-900 border border-zinc-800 p-4 flex justify-between items-center gap-4 hover:border-purple-700/70 transition-colors block">
+          <span class="text-sm text-zinc-300 font-mono truncate">Like (${escapeHtml(like.content || '❤️')}) · ${escapeHtml(targetId.slice(0, 12) || like.id.slice(0, 12))}</span>
+          <span class="text-xs text-purple-400 font-mono shrink-0">${date} · Open →</span>
+        </a>
+      `;
+    }
+
+    function renderRepostCard(ev) {
+      const date = new Date(ev.created_at * 1000).toLocaleDateString('it-IT', {
+        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+      const eTag = ev.tags?.find((t) => t[0] === 'e');
+      const aTag = ev.tags?.find((t) => t[0] === 'a');
+      const targetId = eTag?.[1] || '';
+      const relay = eTag?.[2] || '';
+      const kindBadge = ev.kind === 16 ? 'Generic (16)' : 'Repost (6)';
+
+      let nevent = targetId;
+      if (targetId && window.NostrTools?.nip19) {
+        try {
+          nevent = window.NostrTools.nip19.neventEncode({ id: targetId, relays: relay ? [relay] : [] });
+        } catch (_) {}
+      }
+
+      const params = new URLSearchParams({
+        repostId: ev.id,
+        kind: String(ev.kind),
+        id: targetId,
+        nevent,
+        a: aTag?.[1] || '',
+        author: ev.pubkey
+      });
+      const href = `Note_view.html?${params.toString()}`;
+
+      return `
+        <a href="${href}" class="bg-zinc-900 border border-zinc-800 p-4 flex justify-between items-center gap-4 hover:border-purple-700/70 transition-colors block">
+          <div class="min-w-0">
+            <div class="text-xs font-mono text-purple-400">${escapeHtml(kindBadge)}</div>
+            <div class="text-sm text-zinc-200 font-mono truncate mt-1">${escapeHtml(targetId || aTag?.[1] || ev.id)}</div>
+          </div>
+          <span class="text-xs text-zinc-400 font-mono shrink-0">${date} · Open →</span>
+        </a>
+      `;
+    }
+
+    function renderArticleCard(ev) {
+      const dTag = ev.tags?.find((t) => t[0] === 'd')?.[1] || '';
+      const title = ev.tags?.find((t) => t[0] === 'title')?.[1] || dTag || 'Untitled article';
+      const date = new Date(ev.created_at * 1000).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
+      let naddr = '';
+      if (window.NostrTools?.nip19 && dTag) {
+        try {
+          naddr = window.NostrTools.nip19.naddrEncode({
+            kind: 30023,
+            pubkey: ev.pubkey,
+            identifier: dTag,
+            relays: defaultRelays.slice(0, 2)
+          });
+        } catch (_) {}
+      }
+      const href = `article_view.html?${new URLSearchParams({ id: ev.id, naddr, author: ev.pubkey }).toString()}`;
+
+      return `
+        <a href="${href}" class="bg-zinc-900 border border-zinc-800 p-4 flex justify-between items-center gap-4 hover:border-purple-700/70 transition-colors block">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-zinc-100 truncate">${escapeHtml(title)}</h2>
+            <p class="text-xs text-zinc-500 font-mono mt-1">${date}</p>
+          </div>
+          <span class="text-xs font-mono text-purple-400 shrink-0">Open →</span>
+        </a>
+      `;
+    }
+
+    function renderTabContent(tabName) {
+      const container = document.getElementById('content-container');
+      const state = tabState[tabName];
+
+      if (!state.items.length) {
+        container.innerHTML = `<div class="bg-zinc-900 border border-zinc-800 p-4 text-center text-zinc-500 text-sm font-mono">No ${escapeHtml(tabName)} found.</div>`;
+        return;
+      }
+
+      const nameUser = escapeHtml(profileUserData.display_name || profileUserData.name || 'User');
+      const avatar = sanitizeUrl(profileUserData.picture) || 'https://www.gravatar.com/avatar/?d=mp';
+
+      const cardsHtml = state.items.map((ev) => {
+        if (tabName === 'notes') return renderNoteCard(ev, nameUser, avatar);
+        if (tabName === 'likes') return renderLikeCard(ev);
+        if (tabName === 'reposts') return renderRepostCard(ev);
+        return renderArticleCard(ev);
+      }).join('');
+
+      const footerHtml = state.hasMore
+        ? `
+          <div class="pt-2 pb-1 flex justify-center">
+            <button
+              id="btn-load-more"
+              type="button"
+              ${isLoadingPage ? 'disabled' : ''}
+              class="text-xs font-mono text-purple-400 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 border border-purple-800/60 px-4 py-2 transition-colors cursor-pointer"
+            >${isLoadingPage ? 'Loading...' : 'Load more'}</button>
+          </div>
+        `
+        : `<div class="text-center text-xs font-mono text-zinc-600 py-3">No more items.</div>`;
+
+      container.innerHTML = cardsHtml + footerHtml;
+
+      document.getElementById('btn-load-more')?.addEventListener('click', () => {
+        fetchTabPage(tabName, { append: true });
+      });
+    }
+
+    async function fetchTabPage(tabName, { append = false } = {}) {
+      if (!currentPubkey || !globalPool || isLoadingPage) return;
+
+      const state = tabState[tabName];
+      const kinds = TAB_KINDS[tabName];
+      const filter = {
+        kinds,
+        authors: [currentPubkey],
+        limit: PAGE_SIZE
+      };
+
+      if (append && typeof state.oldestAt === 'number') {
+        filter.until = state.oldestAt - 1;
+      }
+
+      isLoadingPage = true;
+      const container = document.getElementById('content-container');
+      const prevHeight = container.scrollHeight;
+      const prevTop = container.scrollTop;
+
+      if (!append) {
+        container.scrollTop = 0;
+        container.innerHTML = `<div class="text-zinc-500 text-sm text-center py-8 font-mono">Loading ${escapeHtml(tabName)}...</div>`;
+      } else {
+        const btn = document.getElementById('btn-load-more');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Loading...';
+        }
+      }
+
+      try {
+        const events = await globalPool.querySync(defaultRelays, filter);
+        const list = Array.isArray(events) ? events : [];
+        let added = 0;
+
+        for (const ev of list) {
+          if (!ev?.id || state.ids.has(ev.id)) continue;
+          state.ids.add(ev.id);
+          state.items.push(ev);
+          added += 1;
+        }
+
+        if (added > 0) {
+          state.items.sort((a, b) => b.created_at - a.created_at);
+          state.oldestAt = state.items[state.items.length - 1].created_at;
+        }
+
+        state.hasMore = list.length > 0 && added > 0;
+        renderTabContent(tabName);
+
+        if (append) {
+          const delta = container.scrollHeight - prevHeight;
+          container.scrollTop = delta > 0 ? Math.min(prevTop + 40, container.scrollHeight) : prevTop;
+        }
+      } catch (err) {
+        console.error(err);
+        state.hasMore = false;
+        if (!append) {
+          container.innerHTML = `<div class="text-red-400 text-sm text-center py-4 font-mono">Error loading ${escapeHtml(tabName)}.</div>`;
+        } else {
+          renderTabContent(tabName);
+        }
+      } finally {
+        isLoadingPage = false;
+      }
+    }
+
+    async function switchTab(tabName) {
+      activeTab = tabName;
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-purple-400 bg-zinc-900/80 border-l-2 border-purple-400 transition-colors cursor-pointer shrink-0'
+          : 'tab-btn text-left px-3.5 py-2.5 text-xs font-mono text-zinc-400 hover:text-zinc-200 border-l-2 border-transparent transition-colors cursor-pointer shrink-0';
+      });
+
+      if (tabState[tabName].items.length > 0) {
+        renderTabContent(tabName);
+        return;
+      }
+
+      await fetchTabPage(tabName, { append: false });
+    }
+
+    function handleQuickSearch() {
+      const val = document.getElementById('search-npub-input').value.trim();
+      if (!val) return;
+      if (val.startsWith('npub1') || val.startsWith('nprofile1')) {
+        window.location.href = `?npub=${encodeURIComponent(val)}`;
+        return;
+      }
+      const query = val.toLowerCase();
+      try {
+        const saved = JSON.parse(localStorage.getItem(SEARCH_INDEX_KEY) || '{}');
+        for (const [hexKey, fields] of Object.entries(saved)) {
+          if ([fields.name, fields.display_name, fields.nip05].some((f) => String(f || '').toLowerCase().includes(query))) {
+            const npub = window.NostrTools?.nip19?.npubEncode?.(hexKey) || hexKey;
+            window.location.href = `?npub=${encodeURIComponent(npub)}`;
+            return;
+          }
+        }
+      } catch (_) {}
+      alert('Nessun profilo trovato nella cache.');
+    }
+
+    async function initProfile() {
+      const npubParam = getParam('npub') || sessionStorage.getItem('publisher_studio_pubkey') || '';
+      if (!npubParam) {
+        document.getElementById('profile-container').innerHTML = `<p class="text-red-400 font-mono text-sm">Nessun npub o pubkey specificato.</p>`;
+        return;
+      }
+
+      currentPubkey = decodeToPubkey(npubParam);
+      cachedNpub = npubParam.startsWith('npub')
+        ? npubParam
+        : (window.NostrTools?.nip19?.npubEncode?.(currentPubkey) || npubParam);
+
+      globalPool = new window.NostrTools.SimplePool();
+
+      try {
+        const meta = await globalPool.get(defaultRelays, { kinds: [0], authors: [currentPubkey] });
+        profileUserData = meta?.content ? JSON.parse(meta.content) : {};
+      } catch (_) {
+        profileUserData = {};
+      }
+
+      renderProfileHeader(profileUserData, cachedNpub);
+      await switchTab('notes');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('btn-quick-search').addEventListener('click', handleQuickSearch);
+    document.getElementById('search-npub-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleQuickSearch();
+    });
+
+    initProfile();
+  </script>
+</body>
+</html>

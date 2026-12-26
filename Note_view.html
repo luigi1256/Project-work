@@ -385,13 +385,13 @@
                 let label = entity.substring(0, 8) + '...';
                 if (entity.startsWith('npub') || entity.startsWith('nprofile')) {
                     label = '👤 ' + label;
-                    url = `../../Project Archive/profile.html?npub=${entity}`;
+                    url = `profile_view.html?npub=${entity}`;
                 } else if (entity.startsWith('note') || entity.startsWith('nevent')) {
                     label = '💬 ' + label;
-                    url = `../../Project Archive/note.html?nevent=${entity}`;    
+                    url = `Note_view.html?nevent=${entity}`;    
                 } else if (entity.startsWith('naddr')) {
                     label = '📚 ' + label;
-                    url = `../../Project Archive/modfile.html?naddr=${entity}`;
+                    url = `article_view.html?naddr=${entity}`;
                 }
                 return `<a href="${url}" target="_blank" class="text-purple-400 bg-purple-950/60 border border-purple-800/60 px-1 py-0.5 rounded text-[11px] sm:text-xs inline-block font-mono hover:underline max-w-full truncate align-bottom">${label}</a>`;
             });
