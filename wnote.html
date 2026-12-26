@@ -239,27 +239,29 @@ return noteEvent;
 };                                                              
 
   btnSign.addEventListener('click', async () => {
-    btnSign.disabled = true;
-    try {
-      const unsignedEvent = createnote();
-      if (!unsignedEvent) return;
+  btnSign.disabled = true;
+  try {
+    const unsignedEvent = createnote();
+    if (!unsignedEvent) return;
 
-      signedEvent = await signerManager.signEvent(unsignedEvent);
-      if (signedEvent) {
-        if (outputElement) {
-          outputElement.textContent = JSON.stringify(signedEvent, null, 2);
-        }
-        btnSign.classList.remove('active');
-        btnPublish.disabled = false;
-        alert("Note signed locally successfully!");
+    signedEvent = await signerManager.signEvent(unsignedEvent);
+    if (signedEvent) {
+      if (outputElement) {
+        outputElement.textContent = JSON.stringify(signedEvent, null, 2);
       }
-    } catch (e) {
-      console.error(e);
-      alert("Signature error");
-    } finally {
-      btnSign.disabled = false;
+      btnSign.classList.remove('active');
+      btnPublish.disabled = false;
+      alert("Note signed locally successfully!");
     }
-  });
+  } catch (e) {
+    if (e?.code === 'REDIRECT_SIGN') return;
+    console.error(e);
+    alert("Signature error");
+  } finally {
+    btnSign.disabled = false;
+  }
+});
+
 
   btnPublish.addEventListener('click', async () => {
     if (!signedEvent) {

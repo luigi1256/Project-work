@@ -208,19 +208,24 @@ export class NostrSignerManager {
 
         // Metodo 2: NIP-55 (Amber Android - Richiede redirect)
         if (this.activeMethod === 'NIP-55') {
-        if (!unsignedEvent.pubkey && this.userPubkey) {
-            unsignedEvent.pubkey = this.userPubkey;
+            if (!unsignedEvent.pubkey && this.userPubkey) {
+                unsignedEvent.pubkey = this.userPubkey;
+            }
+            const eventJson = JSON.stringify(unsignedEvent);
+            sessionStorage.setItem('nostr_pending_event', eventJson);
+        
+            const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            sessionStorage.setItem('nostr_pending_sign_req', reqId);
+        
+            const baseUrl = window.location.href.split('?')[0];
+            const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_sign&req=${reqId}`);
+            const intentUrl =
+                `nostrsigner:${encodeURIComponent(eventJson)}` +
+                `?compressionType=none&returnType=signature&type=sign_event&callbackUrl=${callbackUrl}`;
+        
+            window.location.href = intentUrl;
+            return new Promise(() => {});
         }
-        const eventJson = JSON.stringify(unsignedEvent);
-        sessionStorage.setItem('nostr_pending_event', eventJson);
-    
-        const baseUrl = window.location.href.split('?')[0];
-        const callbackUrl = encodeURIComponent(`${baseUrl}?nostr_callback=nip55_sign`);
-        const intentUrl = `nostrsigner:${encodeURIComponent(eventJson)}?type=sign_event&callbackUrl=${callbackUrl}`;
-    
-        window.location.href = intentUrl;
-        return null;
-}
 
 
         // Metodo 3: NIP-46 (NostrConnect / Bunker)
