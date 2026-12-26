@@ -10,7 +10,7 @@
 
     <header class="max-w-3xl mx-auto pt-8 pb-4 px-3 sm:px-4 flex justify-between items-center">
         <h1 class="text-xl sm:text-2xl font-bold text-purple-400">Thread & Activity</h1>
-        <a href="resource_hub.html" class="px-3 py-1.5 bg-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-600 transition">← Back to resource</a>
+        <a href="index.html" class="px-3 py-1.5 bg-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-600 transition">← Back to Main</a>
     </header>
 
     <main class="max-w-3xl mx-auto px-3 sm:px-4 pb-24">
@@ -116,7 +116,7 @@
                     } catch(e) {}
                 });
             } catch(e) {
-                console.error("Errore preload profili:", e);
+                console.error("Profile preload error:", e);
             }
         }
 
@@ -188,8 +188,6 @@
                     }
                 });
 
-                // Ordiniamo dal più recente al meno recente in modo che, filtrando per unicità di pubkey, 
-                // rimanga l'evento più recente (es. l'ultimo like o l'ultimo repost).
                 rawActivityEvents.sort((a, b) => b.created_at - a.created_at);
 
                 const seenLikes = new Set();
@@ -387,13 +385,13 @@
                 let label = entity.substring(0, 8) + '...';
                 if (entity.startsWith('npub') || entity.startsWith('nprofile')) {
                     label = '👤 ' + label;
-                    url = `profile.html?npub=${entity}`;
+                    url = `../../Project Archive/profile.html?npub=${entity}`;
                 } else if (entity.startsWith('note') || entity.startsWith('nevent')) {
                     label = '💬 ' + label;
-                    url = `note.html?nevent=${entity}`;    
+                    url = `../../Project Archive/note.html?nevent=${entity}`;    
                 } else if (entity.startsWith('naddr')) {
                     label = '📚 ' + label;
-                    url = `modfile.html?naddr=${entity}`;
+                    url = `../../Project Archive/modfile.html?naddr=${entity}`;
                 }
                 return `<a href="${url}" target="_blank" class="text-purple-400 bg-purple-950/60 border border-purple-800/60 px-1 py-0.5 rounded text-[11px] sm:text-xs inline-block font-mono hover:underline max-w-full truncate align-bottom">${label}</a>`;
             });

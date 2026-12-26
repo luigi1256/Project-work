@@ -371,7 +371,7 @@ export function openNotificationBoard(event, hintRelay) {
     const safeId = encodeURIComponent(targetNoteId);
       targetActionHtml = `
         <div style="margin-top: 15px;">safeId
-          <a href="note_view.html?id=${safeId}" style="text-decoration: none;">
+          <a href="Note_view.html?id=${safeId}" style="text-decoration: none;">
             <button class="primary" style="width: 100%; padding: 10px; cursor: pointer; text-align: center; border-radius: 4px; border: none; font-weight: bold;">
               🔗 Open the note concerned &rarr;
             </button>
