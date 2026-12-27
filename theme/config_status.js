@@ -40,7 +40,7 @@ export async function checkFunctions(relaysToCheck = null) {
         status: d.status === 'ok' ? 'ok' : 'error',
         rawLatency: d.latencyMs,
         time: `${d.latencyMs}ms`,
-        message: d.error ? d.error : `Eventi ricevuti: ${d.eventsCount}`
+        message: d.error ? d.error : `Events found: ${d.eventsCount}`
     }));
 
     functionsData.sort((a, b) => {
@@ -115,14 +115,14 @@ export async function queryRelaysWithDiagnostics(relays, filter, { timeoutMs = 2
                 ws = new WebSocket(url);
 
                 timer = setTimeout(() => {
-                    finish('timeout', 'Timeout raggiunto');
+                    finish('timeout', 'Timeout reached');
                 }, timeoutMs);
 
                 ws.onopen = () => {
                     try {
                         ws.send(JSON.stringify(["REQ", subId, filter]));
                     } catch (err) {
-                        finish('error', err.message || 'Errore invio REQ');
+                        finish('error', err.message || 'REQ sending error');
                     }
                 };
 
@@ -134,7 +134,7 @@ export async function queryRelaysWithDiagnostics(relays, filter, { timeoutMs = 2
                         const [type, second, third] = data;
 
                         if (type === "NOTICE") {
-                            relayStat.error = typeof second === 'string' ? second : 'NOTICE dal relay';
+                            relayStat.error = typeof second === 'string' ? second : 'NOTICE from the relay';
                             return;
                         }
 
@@ -150,7 +150,7 @@ export async function queryRelaysWithDiagnostics(relays, filter, { timeoutMs = 2
                 };
 
                 ws.onerror = () => {
-                    finish('error', 'Errore di connessione WebSocket');
+                    finish('error', 'WebSocket connection error');
                 };
 
                 ws.onclose = (event) => {
@@ -159,12 +159,12 @@ export async function queryRelaysWithDiagnostics(relays, filter, { timeoutMs = 2
                         if (event.wasClean && relayStat.eventsCount > 0) {
                             finish('ok', relayStat.error);
                         } else {
-                            finish('error', event.reason || `Chiusura anomala (code: ${event.code})`);
+                            finish('error', event.reason || `Abnormal closure (code: ${event.code})`);
                         }
                     }
                 };
             } catch (e) {
-                finish('error', e.message || 'Errore inizializzazione WebSocket');
+                finish('error', e.message || 'WebSocket Initialization Error');
             }
         });
     };
@@ -198,10 +198,10 @@ export function renderTable(dataToRender) {
             badgeHtml = `<span class="badge-ok">OK (${escapeHtml(item.time)})</span>`;
         } else if (isPending) {
             pendingCount++;
-            badgeHtml = `<span class="badge-pending">In attesa</span>`;
+            badgeHtml = `<span class="badge-pending">Waiting</span>`;
         } else {
             errorCount++;
-            badgeHtml = `<span class="badge-error">Critico</span>`;
+            badgeHtml = `<span class="badge-error">Critic</span>`;
         }
 
         const msg = item.message ?? item.details ?? '';

@@ -1,4 +1,4 @@
-// modules/relay_dashboard.js (adatta i path in base alla cartella della dashboard)
+// modules/relay_dashboard.js 
 import {
   relayUrls,
   fetchKind10002,
