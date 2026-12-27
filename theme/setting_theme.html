@@ -31,7 +31,7 @@
     <div class="card" style="margin-top: 0; max-width: 400px;">
         <div style="display: flex; flex-direction: column; width: 100%;">
             <form id="settingsForm">
-                <label for="settingTheme">Seleziona Tema:</label>
+                <label for="settingTheme">Select Theme:</label>
                 <select id="settingTheme">
                     <option value="theme-dark">Dark Mode 🌙 (Default)</option>
                     <option value="theme-light">Light Mode ☀️</option>
@@ -48,7 +48,7 @@
                     <option value="serif">Serif</option>
                 </select>
 
-                <label for="settingFontSize">Dimensione Testo:</label>
+                <label for="settingFontSize">Text Size:</label>
                 <select id="settingFontSize">
                     <option value="12px">12px</option>
                     <option value="13px">13px</option>
@@ -78,7 +78,7 @@
             try {
                 return JSON.parse(saved);
             } catch (e) {
-                console.warn('appSettings illeggibile:', e);
+                console.warn('appSettings unreadable:', e);
                 return null;
             }
         }

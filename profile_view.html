@@ -434,7 +434,7 @@
     async function initProfile() {
       const npubParam = getParam('npub') || sessionStorage.getItem('publisher_studio_pubkey') || '';
       if (!npubParam) {
-        document.getElementById('profile-container').innerHTML = `<p class="text-red-400 font-mono text-sm">Nessun npub o pubkey specificato.</p>`;
+        document.getElementById('profile-container').innerHTML = `<p class="text-red-400 font-mono text-sm">No npub</p>`;
         return;
       }
 

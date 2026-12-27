@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,51 +13,64 @@
     <header class="app-header">
         <a href="../index.html" class="btn">Back to Index</a>
         <div>
-            <h1 style="margin: 0; font-size: 1.5rem;">Dashboard Monitoraggio Funzioni</h1>
+            <h1 style="margin: 0; font-size: 1.5rem;">Dashboard Monitoring Functions</h1>
             <p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.9rem;">
-                Panoramica in tempo reale dello stato dei relay Nostr
+                Real-time overview of the status of relays
             </p>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; position: relative;">
+
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-weight: 600;">🌐 User Relays</span>
+                <button id="fetch-nip65-btn" type="button" title="Import event Kind 10002"
+                    style="font-size: 0.8rem; padding: 6px 10px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer;">
+                    🔄 NIP-65
+                </button>
+            </div>
+
+            <div id="dashboard-user-status" class="status-indicator">🔐 Not Connected</div>
             <a href="setting_theme.html" class="btn" style="padding: 10px 24px;">Setting</a>
         </div>
     </header>
 
-    <div style="display: flex; align-items: center; gap: 8px; position: relative; margin-bottom: 12px;">
+    <div style="display: flex; align-items: center; gap: 8px; position: relative; margin-bottom: 12px; flex-wrap: wrap;">
         <button id="check-btn" type="button" style="padding: 10px 24px; cursor: pointer;">
-            Aggiorna Stato Relay
+            Update Relay Status
         </button>
+        <span id="relay-source-hint" style="font-size: 0.85rem; color: var(--text-muted);">
+            Source: Default public relays
+        </span>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 15px;">
         <div class="card">
-            <span style="font-size: 0.75rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Funzioni Totali</span>
+            <span style="font-size: 0.75rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Total Functions</span>
             <p id="total-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: var(--text-main);">0</p>
         </div>
         <div class="card">
-            <span style="font-size: 0.75rem; font-weight: bold; color: #10b981; text-transform: uppercase;">Funzionanti (OK)</span>
+            <span style="font-size: 0.75rem; font-weight: bold; color: #10b981; text-transform: uppercase;">Working (OK)</span>
             <p id="ok-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: #10b981;">0</p>
         </div>
         <div class="card">
-            <span style="font-size: 0.75rem; font-weight: bold; color: #f43f5e; text-transform: uppercase;">Critiche / Fallite</span>
+            <span style="font-size: 0.75rem; font-weight: bold; color: #f43f5e; text-transform: uppercase;">Criticisms / Failures</span>
             <p id="error-count" style="font-size: 1.8rem; font-weight: bold; margin: 5px 0 0 0; color: #f43f5e;">0</p>
         </div>
     </div>
 
     <div class="card" style="margin-top: 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h3 style="margin: 0;">Stato dei Moduli / Funzioni (Ordinati per Latenza)</h3>
+            <h3 style="margin: 0;">Form Status / Functions (Sorted by Latency)</h3>
         </div>
 
         <div class="table-container">
             <table class="custom-table">
                 <thead>
                     <tr>
-                        <th>Nome Funzione / Relay</th>
-                        <th>Categoria</th>
-                        <th>Stato</th>
-                        <th>Ultimo Test</th>
-                        <th>Dettagli / Messaggio</th>
+                        <th>Function Name / Relay</th>
+                        <th>Category</th>
+                        <th>State</th>
+                        <th>Last Test</th>
+                        <th>Details / Message</th>
                     </tr>
                 </thead>
                 <tbody id="functions-table-body"></tbody>
@@ -67,27 +80,121 @@
 
     <script type="module">
         import { renderTable, checkFunctions } from './config_status.js';
+        import { set_relay_nip65 } from '../modules/notifications.js';
 
-        const initialData = [
-            { name: "relay.damus.io", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
-            { name: "nostr.mom", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
-            { name: "nos.lol", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" },
-            { name: "relay.snort.social", category: "Relay Pubblico", status: "-", time: "-", message: "In attesa di verifica" }
+        const DEFAULT_RELAYS = [
+            "wss://purplepag.es",
+            "wss://nostr.mom",
+            "wss://nos.lol",
+            "wss://relay.snort.social"
         ];
 
-        renderTable(initialData);
+        function normalizeRelayUrl(url) {
+            if (!url || typeof url !== 'string') return null;
+            const trimmed = url.trim().replace(/\/+$/, '');
+            if (trimmed.startsWith('wss://') || trimmed.startsWith('ws://')) return trimmed;
+            return `wss://${trimmed}`;
+        }
 
-        const checkButton = document.getElementById('check-btn');
-        if (checkButton) {
-            checkButton.addEventListener('click', async () => {
-                checkButton.disabled = true;
+        function readAuthorRelaysFromStorage() {
+            const candidateKeys = [
+                'nip65_relays',
+                'user_relays',
+                'nostr_relays',
+                'author_relays'
+            ];
+
+            for (const key of candidateKeys) {
+                const raw = localStorage.getItem(key);
+                if (!raw) continue;
                 try {
-                    await checkFunctions();
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        const urls = parsed
+                            .map(item => typeof item === 'string' ? item : item?.url)
+                            .map(normalizeRelayUrl)
+                            .filter(Boolean);
+                        if (urls.length) return [...new Set(urls)];
+                    }
+                } catch {
+                }
+            }
+            return [];
+        }
+
+        function buildRows(relayUrls, isAuthorRelays) {
+            return relayUrls.map(url => ({
+                name: url.replace(/^wss?:\/\//, ''),
+                url,
+                category: isAuthorRelays ? 'Author Relay (NIP-65)' : 'Public Relay',
+                status: '-',
+                time: '-',
+                message: 'Pending verification'
+            }));
+        }
+
+        function syncDashboardRelays({ autoCheck = false } = {}) {
+            const authorRelays = readAuthorRelaysFromStorage();
+            const hasAuthorRelays = authorRelays.length > 0;
+            const relays = hasAuthorRelays ? authorRelays : DEFAULT_RELAYS;
+
+            const hint = document.getElementById('relay-source-hint');
+            if (hint) {
+                hint.textContent = hasAuthorRelays
+                    ? `Source: Logged author relays (${authorRelays.length})`
+                    : 'Source: Default public relays (no NIP-65 cache found)';
+            }
+
+            const statusEl = document.getElementById('dashboard-user-status');
+            const pubkey = localStorage.getItem('nostr_pubkey') || localStorage.getItem('user_pubkey');
+            if (statusEl) {
+                statusEl.textContent = pubkey
+                    ? `🟢 ${pubkey.slice(0, 8)}...${pubkey.slice(-4)}`
+                    : '🔐 Not Connected';
+            }
+
+            const rows = buildRows(relays, hasAuthorRelays);
+            renderTable(rows);
+
+            if (autoCheck) {
+                runChecks(rows);
+            }
+        }
+
+        async function runChecks(rows = null) {
+            const checkButton = document.getElementById('check-btn');
+            if (!checkButton) return;
+            checkButton.disabled = true;
+            try {
+                await checkFunctions(rows);
+            } finally {
+                checkButton.disabled = false;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            syncDashboardRelays({ autoCheck: false });
+
+            const checkButton = document.getElementById('check-btn');
+            checkButton?.addEventListener('click', () => runChecks());
+
+            const nip65Btn = document.getElementById('fetch-nip65-btn');
+            nip65Btn?.addEventListener('click', async () => {
+                nip65Btn.disabled = true;
+                try {
+                    if (typeof set_relay_nip65 === 'function') {
+                        await set_relay_nip65();
+                    }
+                    syncDashboardRelays({ autoCheck: true });
                 } finally {
-                    checkButton.disabled = false;
+                    nip65Btn.disabled = false;
                 }
             });
-        }
+
+            window.addEventListener('storage', () => syncDashboardRelays({ autoCheck: false }));
+            window.addEventListener('nostr:relays-updated', () => syncDashboardRelays({ autoCheck: true }));
+            window.addEventListener('nostr:login', () => syncDashboardRelays({ autoCheck: true }));
+        });
     </script>
 </body>
 </html>
