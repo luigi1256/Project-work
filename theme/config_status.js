@@ -10,6 +10,48 @@ export const DEFAULT_FILTER = {
     limit: 3
 };
 
+let activeRelays = null;
+
+export function setActiveRelays(relays) {
+    if (Array.isArray(relays) && relays.length > 0) {
+        activeRelays = relays.map((r) => (typeof r === 'string' ? r : r?.url)).filter(Boolean);
+    } else {
+        activeRelays = null;
+    }
+}
+
+export async function checkFunctions(relaysToCheck = null) {
+    const tbody = document.getElementById('functions-table-body');
+    if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">Relay verification in progress...</td></tr>`;
+    }
+
+    const normalizedInput = Array.isArray(relaysToCheck) && relaysToCheck.length > 0
+        ? relaysToCheck.map((r) => (typeof r === 'string' ? r : r?.url)).filter(Boolean)
+        : null;
+
+    const targetRelays = normalizedInput || activeRelays || INITIAL_RELAYS;
+
+    const { diagnostics } = await queryRelaysWithDiagnostics(targetRelays, DEFAULT_FILTER);
+
+    const functionsData = diagnostics.map((d) => ({
+        name: cleanRelayUrl(d.url),
+        category: "Nostr Relay",
+        status: d.status === 'ok' ? 'ok' : 'error',
+        rawLatency: d.latencyMs,
+        time: `${d.latencyMs}ms`,
+        message: d.error ? d.error : `Eventi ricevuti: ${d.eventsCount}`
+    }));
+
+    functionsData.sort((a, b) => {
+        if (a.status === 'ok' && b.status !== 'ok') return -1;
+        if (a.status !== 'ok' && b.status === 'ok') return 1;
+        return a.rawLatency - b.rawLatency;
+    });
+
+    renderTable(functionsData);
+}
+
 export function cleanRelayUrl(url) {
     return url.replace(/^wss?:\/\//, '');
 }
@@ -185,30 +227,4 @@ export function renderTable(dataToRender) {
     if (okEl) okEl.innerText = String(okCount);
     if (errorEl) errorEl.innerText = String(errorCount);
     void pendingCount;
-}
-
-export async function checkFunctions() {
-    const tbody = document.getElementById('functions-table-body');
-    if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">Verifica dei relay in corso...</td></tr>`;
-    }
-
-    const { diagnostics } = await queryRelaysWithDiagnostics(INITIAL_RELAYS, DEFAULT_FILTER);
-
-    const functionsData = diagnostics.map((d) => ({
-        name: cleanRelayUrl(d.url),
-        category: "Nostr Relay",
-        status: d.status === 'ok' ? 'ok' : 'error',
-        rawLatency: d.latencyMs,
-        time: `${d.latencyMs}ms`,
-        message: d.error ? d.error : `Eventi ricevuti: ${d.eventsCount}`
-    }));
-
-    functionsData.sort((a, b) => {
-        if (a.status === 'ok' && b.status !== 'ok') return -1;
-        if (a.status !== 'ok' && b.status === 'ok') return 1;
-        return a.rawLatency - b.rawLatency;
-    });
-
-    renderTable(functionsData);
 }

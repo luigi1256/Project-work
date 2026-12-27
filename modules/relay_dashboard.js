@@ -6,6 +6,19 @@ import {
   setRelayUrls
 } from './shared.js';
 import { NostrSignerManager } from '../nostr-signer_manager.js';
+import { setActiveRelays } from '../theme/config_status.js';
+
+const executeCheck = async (relays = null) => {
+  if (!checkBtn || typeof checkFunctions !== 'function') return;
+  checkBtn.disabled = true;
+  try {
+    const list = relays && relays.length > 0 ? relays : getDashboardRelaySource().relays;
+    setActiveRelays(list);
+    await checkFunctions(list);
+  } finally {
+    checkBtn.disabled = false;
+  }
+};
 
 const DEFAULT_BOOTSTRAP_RELAY = 'wss://indexer.coracle.social/';
 const DEFAULT_FALLBACK_RELAYS = [
@@ -162,7 +175,7 @@ export function initRelayDashboard({
   const sync = async ({ runCheck = false } = {}) => {
     renderAuthStatus();
     const { relays, source } = getDashboardRelaySource();
-
+    setActiveRelays(relays);
     if (hintEl) {
       hintEl.textContent =
         source === 'nip65'
@@ -178,7 +191,7 @@ export function initRelayDashboard({
     }
 
     if (runCheck && typeof checkFunctions === 'function') {
-      await executeCheck(rows);
+      await executeCheck(relays);
     }
   };
 
