@@ -79,122 +79,16 @@
     </div>
 
     <script type="module">
-        import { renderTable, checkFunctions } from './config_status.js';
-        import { set_relay_nip65 } from '../modules/notifications.js';
+  import { renderTable, checkFunctions } from './config_status.js';
+  import { initRelayDashboard } from '../modules/relay_dashboard.js';
 
-        const DEFAULT_RELAYS = [
-            "wss://purplepag.es",
-            "wss://nostr.mom",
-            "wss://nos.lol",
-            "wss://relay.snort.social"
-        ];
-
-        function normalizeRelayUrl(url) {
-            if (!url || typeof url !== 'string') return null;
-            const trimmed = url.trim().replace(/\/+$/, '');
-            if (trimmed.startsWith('wss://') || trimmed.startsWith('ws://')) return trimmed;
-            return `wss://${trimmed}`;
-        }
-
-        function readAuthorRelaysFromStorage() {
-            const candidateKeys = [
-                'nip65_relays',
-                'user_relays',
-                'nostr_relays',
-                'author_relays'
-            ];
-
-            for (const key of candidateKeys) {
-                const raw = localStorage.getItem(key);
-                if (!raw) continue;
-                try {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) {
-                        const urls = parsed
-                            .map(item => typeof item === 'string' ? item : item?.url)
-                            .map(normalizeRelayUrl)
-                            .filter(Boolean);
-                        if (urls.length) return [...new Set(urls)];
-                    }
-                } catch {
-                }
-            }
-            return [];
-        }
-
-        function buildRows(relayUrls, isAuthorRelays) {
-            return relayUrls.map(url => ({
-                name: url.replace(/^wss?:\/\//, ''),
-                url,
-                category: isAuthorRelays ? 'Author Relay (NIP-65)' : 'Public Relay',
-                status: '-',
-                time: '-',
-                message: 'Pending verification'
-            }));
-        }
-
-        function syncDashboardRelays({ autoCheck = false } = {}) {
-            const authorRelays = readAuthorRelaysFromStorage();
-            const hasAuthorRelays = authorRelays.length > 0;
-            const relays = hasAuthorRelays ? authorRelays : DEFAULT_RELAYS;
-
-            const hint = document.getElementById('relay-source-hint');
-            if (hint) {
-                hint.textContent = hasAuthorRelays
-                    ? `Source: Logged author relays (${authorRelays.length})`
-                    : 'Source: Default public relays (no NIP-65 cache found)';
-            }
-
-            const statusEl = document.getElementById('dashboard-user-status');
-            const pubkey = localStorage.getItem('nostr_pubkey') || localStorage.getItem('user_pubkey');
-            if (statusEl) {
-                statusEl.textContent = pubkey
-                    ? `🟢 ${pubkey.slice(0, 8)}...${pubkey.slice(-4)}`
-                    : '🔐 Not Connected';
-            }
-
-            const rows = buildRows(relays, hasAuthorRelays);
-            renderTable(rows);
-
-            if (autoCheck) {
-                runChecks(rows);
-            }
-        }
-
-        async function runChecks(rows = null) {
-            const checkButton = document.getElementById('check-btn');
-            if (!checkButton) return;
-            checkButton.disabled = true;
-            try {
-                await checkFunctions(rows);
-            } finally {
-                checkButton.disabled = false;
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            syncDashboardRelays({ autoCheck: false });
-
-            const checkButton = document.getElementById('check-btn');
-            checkButton?.addEventListener('click', () => runChecks());
-
-            const nip65Btn = document.getElementById('fetch-nip65-btn');
-            nip65Btn?.addEventListener('click', async () => {
-                nip65Btn.disabled = true;
-                try {
-                    if (typeof set_relay_nip65 === 'function') {
-                        await set_relay_nip65();
-                    }
-                    syncDashboardRelays({ autoCheck: true });
-                } finally {
-                    nip65Btn.disabled = false;
-                }
-            });
-
-            window.addEventListener('storage', () => syncDashboardRelays({ autoCheck: false }));
-            window.addEventListener('nostr:relays-updated', () => syncDashboardRelays({ autoCheck: true }));
-            window.addEventListener('nostr:login', () => syncDashboardRelays({ autoCheck: true }));
-        });
+  document.addEventListener('DOMContentLoaded', () => {
+    initRelayDashboard({
+      renderTable,
+      checkFunctions,
+      autoCheckOnNip65: true
+    });
+  });
     </script>
 </body>
 </html>
