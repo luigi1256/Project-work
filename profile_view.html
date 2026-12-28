@@ -91,6 +91,46 @@
       'wss://purplepag.es'
     ];
 
+    function hasETag(ev) {
+  return Array.isArray(ev?.tags) && ev.tags.some((t) => t[0] === 'e' && Boolean(t[1]));
+}
+
+function getNoteETags(ev) {
+  return Array.isArray(ev?.tags)
+    ? ev.tags.filter((t) => t[0] === 'e' && Boolean(t[1]))
+    : [];
+}
+
+function isReplyNote(ev) {
+  if (!ev || ev.kind !== 1) return false;
+  const eTags = getNoteETags(ev);
+  if (eTags.length === 0) return false;
+  return !eTags.every((t) => t[3] === 'mention');
+}
+
+function getRootIdFromNote(ev) {
+  if (!isReplyNote(ev)) return null;
+  const eTags = getNoteETags(ev);
+
+  const markedRoot = eTags.find((t) => t[3] === 'root');
+  if (markedRoot?.[1]) return markedRoot[1];
+
+  const hasAnyMarker = eTags.some((t) => t[3] === 'root' || t[3] === 'reply' || t[3] === 'mention');
+  if (!hasAnyMarker) return eTags[0][1];
+
+  const replyTag = eTags.find((t) => t[3] === 'reply');
+  return replyTag?.[1] || null;
+}
+
+
+function getNoteKindType(ev) {
+  if (!Array.isArray(ev?.tags)) return 'root';
+  const eTags = ev.tags.filter((t) => t[0] === 'e' && Boolean(t[1]));
+  if (eTags.length === 0) return 'root';
+  const isOnlyMention = eTags.every((t) => t[3] === 'mention');
+  return isOnlyMention ? 'root' : 'reply';
+}
+
     const TAB_KINDS = {
       notes: [1],
       likes: [7],
@@ -166,30 +206,63 @@
     }
 
     function renderNoteCard(note, nameUser, avatar) {
-      const date = new Date(note.created_at * 1000).toLocaleDateString('it-IT', {
-        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  const date = new Date(note.created_at * 1000).toLocaleDateString('it-IT', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+  let nevent = note.id;
+  try {
+    nevent = window.NostrTools.nip19.neventEncode({ id: note.id, relays: defaultRelays.slice(0, 2) });
+  } catch (_) {}
+
+  const href = `Note_view.html?${new URLSearchParams({ nevent, id: note.id, author: note.pubkey }).toString()}`;
+  const rootId = getRootIdFromNote(note);
+  const noteType = rootId ? 'reply' : 'root';
+
+  const badge = noteType === 'reply'
+    ? `<span class="text-[10px] font-mono px-1.5 py-0.5 bg-zinc-800 text-amber-300 border border-amber-700/50">REPLY</span>`
+    : `<span class="text-[10px] font-mono px-1.5 py-0.5 bg-purple-950/70 text-purple-300 border border-purple-700/50">ROOT</span>`;
+
+  let threadBtnHtml = '';
+  if (rootId && rootId !== note.id) {
+    const rootTag = getNoteETags(note).find((t) => t[1] === rootId);
+    const rootRelay = rootTag?.[2];
+    let rootParam = rootId;
+    try {
+      rootParam = window.NostrTools.nip19.neventEncode({
+        id: rootId,
+        relays: sanitizeUrl(rootRelay) ? [rootRelay] : defaultRelays.slice(0, 2)
       });
-      let nevent = note.id;
-      try {
-        nevent = window.NostrTools.nip19.neventEncode({ id: note.id, relays: defaultRelays.slice(0, 2) });
-      } catch (_) {}
+    } catch (_) {}
 
-      const href = `Note_view.html?${new URLSearchParams({ nevent, id: note.id, author: note.pubkey }).toString()}`;
+    const threadHref = `threads.html?${new URLSearchParams({ nevent: rootParam, id: rootId }).toString()}`;
+    threadBtnHtml = `
+      <a href="${threadHref}" class="text-xs font-mono text-amber-300 hover:text-amber-200 border border-amber-700/50 bg-amber-950/40 px-2 py-0.5">
+        🧵 Thread root
+      </a>
+    `;
+  }
 
-      return `
-        <a href="${href}" class="bg-zinc-900 border border-zinc-800 p-4 flex gap-3.5 hover:border-purple-700/70 transition-colors block">
-          <img src="${avatar}" class="w-9 h-9 object-cover border border-zinc-700 bg-zinc-800 shrink-0" alt="Avatar">
-          <div class="flex-1 min-w-0">
-            <div class="flex justify-between items-center gap-2 mb-1.5">
-              <span class="text-xs font-bold text-zinc-200 font-mono truncate">${nameUser}</span>
-              <span class="text-xs text-zinc-500 font-mono shrink-0">${date}</span>
-            </div>
-            <p class="text-sm text-zinc-200 whitespace-pre-wrap break-words line-clamp-3">${escapeHtml(note.content)}</p>
-            <div class="mt-2.5 text-xs font-mono text-purple-400">Open note →</div>
+  return `
+    <div class="bg-zinc-900 border border-zinc-800 p-4 flex gap-3.5 hover:border-purple-700/70 transition-colors">
+      <img src="${avatar}" class="w-9 h-9 object-cover border border-zinc-700 bg-zinc-800 shrink-0" alt="Avatar">
+      <div class="flex-1 min-w-0">
+        <div class="flex justify-between items-center gap-2 mb-1.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-bold text-zinc-200 font-mono truncate">${nameUser}</span>
+            ${badge}
           </div>
-        </a>
-      `;
-    }
+          <span class="text-xs text-zinc-500 font-mono shrink-0">${date}</span>
+        </div>
+        <p class="text-sm text-zinc-200 whitespace-pre-wrap break-words line-clamp-3">${escapeHtml(note.content)}</p>
+        <div class="mt-2.5 flex items-center gap-3">
+          <a href="${href}" class="text-xs font-mono text-purple-400 hover:underline">Open note →</a>
+          ${threadBtnHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 
     function renderLikeCard(like) {
       const date = new Date(like.created_at * 1000).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });

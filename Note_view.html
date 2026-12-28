@@ -196,19 +196,16 @@
 
                 rawActivityEvents.forEach(ev => {
                     if (ev.kind === 7) {
-                        // Un solo Like per pubkey
                         if (!seenLikes.has(ev.pubkey)) {
                             seenLikes.add(ev.pubkey);
                             activityEvents.push(ev);
                         }
                     } else if (ev.kind === 6 || ev.kind === 16) {
-                        // Un solo Repost per pubkey
                         if (!seenReposts.has(ev.pubkey)) {
                             seenReposts.add(ev.pubkey);
                             activityEvents.push(ev);
                         }
                     } else {
-                        // Note e commenti (Kind 1 e 1111) rimangono tutti
                         activityEvents.push(ev);
                     }
                 });
@@ -244,11 +241,11 @@
         }
 
         const KIND_CONFIG = {
-            1: { label: "Nota", border: "border-l-4 border-purple-500", badge: "bg-purple-900/80 text-purple-300 border-purple-500/40" },
+            1: { label: "Note", border: "border-l-4 border-purple-500", badge: "bg-purple-900/80 text-purple-300 border-purple-500/40" },
             6: { label: "Renote (RT)", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
             7: { label: "Like", border: "border-l-4 border-pink-500", badge: "bg-pink-900/80 text-pink-300 border-pink-500/40" },
             16: { label: "Generic REvent", border: "border-l-4 border-green-500", badge: "bg-green-900/80 text-green-300 border-green-500/40" },
-            1111: { label: "Replica (1111)", border: "border-l-4 border-blue-500", badge: "bg-blue-900/80 text-blue-300 border-blue-500/40" }
+            1111: { label: "Reply (1111)", border: "border-l-4 border-blue-500", badge: "bg-blue-900/80 text-blue-300 border-blue-500/40" }
         };
 
         function renderNoteCard(containerId, event, isMain, level) {
@@ -305,7 +302,7 @@
                         relayStatusText = "(not found relay)";
                     }
                     
-                    replyBadgeHtml = `<a href="note.html?nevent=${parentIdentifier}" class="inline-flex items-center gap-1 bg-purple-950/80 text-purple-300 text-[10px] px-2.5 py-0.5 rounded-full border border-purple-500/40 hover:bg-purple-900 transition font-mono max-w-full truncate">💬 <span>Replica a ${parentIdHex.substring(0, 4)}...</span> <span class="text-gray-400 italic truncate">${relayStatusText}</span></a>`;
+                    replyBadgeHtml = `<a href="Note_view.html?nevent=${parentIdentifier}" class="inline-flex items-center gap-1 bg-purple-950/80 text-purple-300 text-[10px] px-2.5 py-0.5 rounded-full border border-purple-500/40 hover:bg-purple-900 transition font-mono max-w-full truncate">💬 <span>Replica a ${parentIdHex.substring(0, 4)}...</span> <span class="text-gray-400 italic truncate">${relayStatusText}</span></a>`;
                 }
             }
 

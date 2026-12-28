@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thread View</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans antialiased overflow-x-hidden">
+
+    <header class="max-w-3xl mx-auto pt-8 pb-4 px-3 sm:px-4 flex justify-between items-center gap-3">
+        <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-purple-400">Thread View</h1>
+            <p id="threadStats" class="text-xs text-gray-400 font-mono mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <a id="openNoteViewLink" href="Note_view.html" class="px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-700 transition">Activity View</a>
+            <a href="index.html" class="px-3 py-1.5 bg-gray-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-gray-600 transition">← Back</a>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 pb-24">
+        <div id="loading" class="text-center text-gray-400 text-base sm:text-lg py-12">Loading root note and replies...</div>
+
+        <div id="mainNoteContainer" class="hidden mb-6 sm:mb-8">
+            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 sm:mb-3">Root Note (no e-tag)</h3>
+            <div id="mainNoteCard" class="bg-gray-800 border-2 border-purple-500/50 p-4 sm:p-6 rounded-2xl shadow-xl"></div>
+        </div>
+
+        <div id="controlsBar" class="hidden flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-gray-800">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1.5 rounded-lg text-xs font-mono bg-purple-950/80 text-purple-300 border border-purple-700/50">
+                    total replies: <span id="countTotal">0</span>
+                </span>
+                <button id="btnDialogOnly" type="button" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 cursor-pointer">
+                    Only branches in dialogue (<span id="countDialog">0</span>)
+                </button>
+            </div>
+            <button id="btnSort" type="button" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 cursor-pointer">
+                Sort: Dialogue
+            </button>
+        </div>
+
+        <div id="repliesContainer" class="hidden space-y-3"></div>
+    </main>
+
+    <script src="cache.js"></script>
+    <script type="module">
+        import { SimplePool, nip19 } from 'https://cdn.jsdelivr.net/npm/nostr-tools/+esm';
+
+        const INITIAL_RELAYS = [
+            'wss://nos.lol',
+            'wss://relay.primal.net',
+            'wss://relay.ditto.pub',
+            'wss://offchain.pub/'
+        ];
+        const PROFILE_RELAYS = ['wss://purplepag.es/', ...INITIAL_RELAYS];
+
+        const pool = new SimplePool();
+        const profilesCache = new Map();
+
+        let rootEvent = null;
+        let eventsById = new Map();      
+        let classifiedById = new Map();  
+        let childrenByParent = new Map();
+        let convScores = new Map();      
+        let mutualPairs = new Set();     
+        let dialogOnly = false;
+        let sortMode = 'conv';           
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function sanitizeUrl(url) {
+            if (!url) return '';
+            const trimmed = String(url).trim();
+            return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+        }
+
+        function getETags(ev) {
+            return Array.isArray(ev?.tags)
+                ? ev.tags.filter(t => t[0] === 'e' && Boolean(t[1]))
+                : [];
+        }
+
+        function classifyReply(ev, rootId) {
+            const eTags = getETags(ev);
+            if (eTags.length === 0) return { role: 'root', parentId: null };
+
+            const rootTag = eTags.find(t => t[3] === 'root');
+            const replyTag = eTags.find(t => t[3] === 'reply');
+
+            if (rootTag || replyTag) {
+                const pointsToRoot = rootTag?.[1] === rootId;
+                if (pointsToRoot && !replyTag) {
+                    return { role: 'level1', parentId: rootId };
+                }
+                if (replyTag) {
+                    return { role: 'deep', parentId: replyTag[1] };
+                }
+                return { role: pointsToRoot ? 'level1' : 'other', parentId: rootTag?.[1] || rootId };
+            }
+
+            if (eTags.some(t => t[3] === 'mention')) {
+                return { role: 'mention', parentId: null };
+            }
+
+            if (eTags.length === 1 && eTags[0][1] === rootId) {
+                return { role: 'level1', parentId: rootId };
+            }
+
+            return { role: 'deep', parentId: eTags[eTags.length - 1][1] };
+        }
+
+        function computeConversationMetrics() {
+            convScores = new Map();
+            mutualPairs = new Set();
+
+            const outgoing = new Map();
+            const replyEdges = [];
+
+            for (const ev of eventsById.values()) {
+                const info = classifiedById.get(ev.id);
+                const parentEv = info?.parentId === rootEvent.id
+                    ? rootEvent
+                    : eventsById.get(info?.parentId);
+
+                const targetPubkey = parentEv?.pubkey
+                    || ev.tags?.find(t => t[0] === 'p' && t[1])?.[1]
+                    || null;
+
+                if (!targetPubkey || targetPubkey === ev.pubkey) continue;
+
+                if (!outgoing.has(ev.pubkey)) outgoing.set(ev.pubkey, new Set());
+                outgoing.get(ev.pubkey).add(targetPubkey);
+                replyEdges.push({ ev, from: ev.pubkey, to: targetPubkey });
+            }
+
+            const partnerCount = new Map();
+
+            for (const [from, targets] of outgoing.entries()) {
+                for (const to of targets) {
+                    if (from < to && outgoing.get(to)?.has(from)) {
+                        mutualPairs.add(`${from}|${to}`);
+                        partnerCount.set(from, (partnerCount.get(from) || 0) + 1);
+                        partnerCount.set(to, (partnerCount.get(to) || 0) + 1);
+                    }
+                }
+            }
+
+            for (const { ev, from, to } of replyEdges) {
+                const pairKey = from < to ? `${from}|${to}` : `${to}|${from}`;
+                const isMutualEdge = mutualPairs.has(pairKey);
+                const partners = partnerCount.get(from) || 0;
+
+                let score = 0;
+                if (partners > 0) score += 100 + partners * 25;
+                if (isMutualEdge) score += 40;
+
+                convScores.set(ev.id, score);
+            }
+        }
+
+        function buildTreeIndex() {
+            childrenByParent = new Map();
+
+            const addChild = (parentId, ev) => {
+                if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+                childrenByParent.get(parentId).push(ev);
+            };
+
+            for (const ev of eventsById.values()) {
+                const info = classifiedById.get(ev.id);
+                const rawParent = info?.parentId || rootEvent.id;
+                const resolvedParent = (rawParent === rootEvent.id || eventsById.has(rawParent))
+                    ? rawParent
+                    : rootEvent.id;
+                addChild(resolvedParent, ev);
+            }
+
+            const visiting = new Set();
+            const visited = new Set([rootEvent.id]);
+
+            const sanitizeCycles = (parentId) => {
+                visiting.add(parentId);
+                const list = childrenByParent.get(parentId) || [];
+                const kept = [];
+
+                for (const child of list) {
+                    if (visiting.has(child.id) || visited.has(child.id)) {
+                        if (parentId !== rootEvent.id) addChild(rootEvent.id, child);
+                        continue;
+                    }
+                    visited.add(child.id);
+                    kept.push(child);
+                    sanitizeCycles(child.id);
+                }
+
+                childrenByParent.set(parentId, kept);
+                visiting.delete(parentId);
+            };
+
+            sanitizeCycles(rootEvent.id);
+        }
+
+        function subtreeMaxScore(eventId, memo = new Map()) {
+            if (memo.has(eventId)) return memo.get(eventId);
+            let best = convScores.get(eventId) || 0;
+            const kids = childrenByParent.get(eventId) || [];
+            for (const k of kids) {
+                best = Math.max(best, subtreeMaxScore(k.id, memo));
+            }
+            memo.set(eventId, best);
+            return best;
+        }
+
+        function subtreeHasDialog(eventId, memo) {
+            return subtreeMaxScore(eventId, memo) >= 100;
+        }
+
+        function sortSiblings(list, scoreMemo) {
+            return [...list].sort((a, b) => {
+                if (sortMode === 'conv') {
+                    const diff = subtreeMaxScore(b.id, scoreMemo) - subtreeMaxScore(a.id, scoreMemo);
+                    if (diff !== 0) return diff;
+                    return a.created_at - b.created_at;
+                }
+                return sortMode === 'asc'
+                    ? a.created_at - b.created_at
+                    : b.created_at - a.created_at;
+            });
+        }
+
+        async function preloadProfiles(pubkeys) {
+            const missing = [...new Set(pubkeys)].filter(pk => !profilesCache.has(pk));
+            if (missing.length === 0) return;
+
+            for (const pk of missing) {
+                if (typeof getProfileCache === 'function') {
+                    const cached = getProfileCache(pk);
+                    if (cached) profilesCache.set(pk, cached);
+                }
+            }
+
+            const stillMissing = missing.filter(pk => !profilesCache.has(pk));
+            if (stillMissing.length === 0) return;
+
+            try {
+                const events = await pool.querySync(PROFILE_RELAYS, { kinds: [0], authors: stillMissing });
+                for (const ev of events) {
+                    try {
+                        const data = JSON.parse(ev.content);
+                        profilesCache.set(ev.pubkey, data);
+                        if (typeof setProfileCache === 'function') setProfileCache(ev.pubkey, data);
+                    } catch (_) {}
+                }
+            } catch (err) {
+                console.error('Profile preload error:', err);
+            }
+        }
+
+        function parseContent(text) {
+            if (!text) return '';
+            let parsed = escapeHtml(text);
+
+            parsed = parsed.replace(/nostr:(npub1[a-z0-9]+|nprofile1[0-9a-z]+|note1[a-z0-9]+|nevent1[a-z0-9]+|naddr1[0-9a-z]+)/gi, (_, entity) => {
+                const short = entity.slice(0, 10) + '…';
+                if (entity.startsWith('npub') || entity.startsWith('nprofile')) {
+                    return `<a href="profile_view.html?npub=${entity}" class="text-purple-400 underline font-mono text-xs">👤 ${short}</a>`;
+                }
+                if (entity.startsWith('note') || entity.startsWith('nevent')) {
+                    return `<a href="threads.html?nevent=${entity}" class="text-purple-400 underline font-mono text-xs">🧵 ${short}</a>`;
+                }
+                return `<span class="text-purple-300 font-mono text-xs">${short}</span>`;
+            });
+
+            parsed = parsed.replace(/https?:\/\/[^\s&lt;]+/g, (url) => {
+                const clean = sanitizeUrl(url.replace(/[.,!?)]$/, ''));
+                if (!clean) return url;
+                if (/\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(clean)) {
+                    return `<img src="${clean}" class="my-2 rounded-lg max-h-96 object-contain border border-gray-700" loading="lazy">`;
+                }
+                return `<a href="${clean}" target="_blank" rel="noopener noreferrer" class="text-purple-400 hover:underline break-all">${escapeHtml(clean)}</a>`;
+            });
+
+            return parsed;
+        }
+
+        function renderCardHeaderAndBody(ev, { isMain = false, depth = 0 } = {}) {
+            let npub = '';
+            try { npub = nip19.npubEncode(ev.pubkey); } catch (_) {}
+
+            const meta = profilesCache.get(ev.pubkey) || {};
+            const name = escapeHtml(meta.display_name || meta.name || (npub ? npub.slice(0, 10) + '…' : ev.pubkey.slice(0, 8)));
+            const avatar = sanitizeUrl(meta.picture);
+            const dateStr = new Date(ev.created_at * 1000).toLocaleString('it-IT');
+
+            let nevent = ev.id;
+            try { nevent = nip19.neventEncode({ id: ev.id, relays: INITIAL_RELAYS.slice(0, 2) }); } catch (_) {}
+
+            const score = convScores.get(ev.id) || 0;
+            const convBadge = !isMain && score >= 100
+                ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/50 text-[10px]">⇄ dialogo (${score})</span>`
+                : '';
+
+            const depthBadge = isMain
+                ? '<span class="px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-700/50 text-[10px]">root</span>'
+                : `<span class="px-1.5 py-0.5 rounded bg-gray-900 text-gray-300 border border-gray-700 text-[10px]">liv. ${depth}</span>`;
+
+            const avatarHtml = avatar
+                ? `<img src="${avatar}" alt="Avatar" class="w-6 h-6 rounded-full object-cover border border-gray-700 shrink-0">`
+                : `<span class="w-6 h-6 rounded-full bg-gray-700 flex items-center justify-center text-xs shrink-0">👤</span>`;
+
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <a href="profile_view.html?npub=${encodeURIComponent(npub)}" class="flex items-center gap-2 text-xs font-semibold text-purple-300 hover:underline min-w-0">
+                        ${avatarHtml}
+                        <span class="truncate">${name}</span>
+                    </a>
+                    <div class="flex items-center gap-2 text-[11px] font-mono text-gray-400">
+                        ${convBadge}
+                        ${depthBadge}
+                        <a href="threads.html?nevent=${encodeURIComponent(nevent)}" class="hover:text-purple-300">Thread</a>
+                        <span>${escapeHtml(dateStr)}</span>
+                    </div>
+                </div>
+                <div class="text-sm text-gray-200 whitespace-pre-wrap break-words leading-relaxed">${parseContent(ev.content)}</div>
+            `;
+        }
+
+        function renderSubtreeHtml(parentId, depth, scoreMemo) {
+            const rawKids = childrenByParent.get(parentId) || [];
+            const kids = dialogOnly
+                ? rawKids.filter(k => subtreeHasDialog(k.id, scoreMemo))
+                : rawKids;
+
+            const sortedKids = sortSiblings(kids, scoreMemo);
+            if (sortedKids.length === 0) return '';
+
+            return sortedKids.map(ev => {
+                const nestedHtml = renderSubtreeHtml(ev.id, depth + 1, scoreMemo);
+                const borderPalette = [
+                    'border-l-purple-500',
+                    'border-l-cyan-500/80',
+                    'border-l-emerald-500/80',
+                    'border-l-amber-500/80'
+                ];
+                const borderClass = borderPalette[(depth - 1) % borderPalette.length];
+
+                return `
+                    <div class="mt-3 ${depth > 1 ? 'ml-3 sm:ml-5 pl-3 border-l border-gray-700/90' : ''}">
+                        <article class="bg-gray-800/85 border border-gray-700 border-l-4 ${borderClass} p-3.5 sm:p-4 rounded-xl">
+                            ${renderCardHeaderAndBody(ev, { depth })}
+                            ${nestedHtml ? `<div class="mt-2">${nestedHtml}</div>` : ''}
+                        </article>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateControlsUI() {
+            document.getElementById('btnDialogOnly').className = dialogOnly
+                ? 'px-3 py-1.5 rounded-lg text-xs font-mono bg-cyan-800 text-cyan-100 border border-cyan-500/60 cursor-pointer'
+                : 'px-3 py-1.5 rounded-lg text-xs font-mono bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 cursor-pointer';
+
+            const labels = {
+                conv: 'Sort: Dialogue',
+                asc: 'Sort: Oldest → Newest',
+                desc: 'Sort: Newest → Oldest'
+            };
+            document.getElementById('btnSort').textContent = labels[sortMode];
+        }
+
+        function renderTree() {
+            updateControlsUI();
+            const container = document.getElementById('repliesContainer');
+            const scoreMemo = new Map();
+            const html = renderSubtreeHtml(rootEvent.id, 1, scoreMemo);
+
+            if (!html) {
+                container.innerHTML = `<div class="bg-gray-800/60 border border-gray-800 rounded-xl p-6 text-center text-sm text-gray-400 font-mono">No replies found </div>`;
+                return;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function resolveTargetFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const nevent = params.get('nevent');
+            const note = params.get('note');
+            const id = params.get('id');
+            let relays = [...INITIAL_RELAYS];
+            let targetId = null;
+
+            if (nevent) {
+                const decoded = nip19.decode(nevent);
+                if (decoded.type === 'nevent') {
+                    targetId = decoded.data.id;
+                    if (decoded.data.relays?.length) relays = [...decoded.data.relays, ...relays];
+                }
+            } else if (note) {
+                const decoded = nip19.decode(note);
+                if (decoded.type === 'note') targetId = decoded.data;
+            } else if (id) {
+                if (id.startsWith('nevent1')) {
+                    const decoded = nip19.decode(id);
+                    if (decoded.type === 'nevent') {
+                        targetId = decoded.data.id;
+                        if (decoded.data.relays?.length) relays = [...decoded.data.relays, ...relays];
+                    }
+                } else if (id.startsWith('note1')) {
+                    const decoded = nip19.decode(id);
+                    if (decoded.type === 'note') targetId = decoded.data;
+                } else {
+                    targetId = id;
+                }
+            }
+
+            return { targetId, relays: [...new Set(relays)] };
+        }
+
+        async function initThreads() {
+            try {
+                const { targetId, relays } = resolveTargetFromUrl();
+                if (!targetId) {
+                    document.getElementById('loading').textContent = 'Specification?id=, ?nevent= or ?note= in the URL.';
+                    return;
+                }
+
+                document.getElementById('openNoteViewLink').href = `Note_view.html?id=${encodeURIComponent(targetId)}`;
+
+                const mainEvents = await pool.querySync(relays, { ids: [targetId] });
+                if (!mainEvents.length) {
+                    document.getElementById('loading').textContent = 'Root event not found';
+                    return;
+                }
+
+                rootEvent = mainEvents[0];
+
+                const candidates = await pool.querySync(relays, {
+                    kinds: [1],
+                    '#e': [targetId],
+                    limit: 300
+                });
+
+                eventsById = new Map();
+                classifiedById = new Map();
+
+                for (const ev of candidates) {
+                    if (!ev?.id || ev.id === rootEvent.id) continue;
+                    const info = classifyReply(ev, rootEvent.id);
+                    if (info.role !== 'level1' && info.role !== 'deep') continue;
+                    eventsById.set(ev.id, ev);
+                    classifiedById.set(ev.id, info);
+                }
+
+                computeConversationMetrics();
+                buildTreeIndex();
+
+                const scoreMemo = new Map();
+                const dialogBranches = (childrenByParent.get(rootEvent.id) || [])
+                    .filter(k => subtreeHasDialog(k.id, scoreMemo)).length;
+
+                await preloadProfiles([
+                    rootEvent.pubkey,
+                    ...[...eventsById.values()].map(ev => ev.pubkey)
+                ]);
+
+                document.getElementById('mainNoteCard').innerHTML = renderCardHeaderAndBody(rootEvent, { isMain: true });
+                document.getElementById('countTotal').textContent = eventsById.size;
+                document.getElementById('countDialog').textContent = dialogBranches;
+                document.getElementById('threadStats').textContent =
+                    `root ${rootEvent.id.slice(0, 12)}… · ${eventsById.size} replies · ${mutualPairs.size} branches of discourse`;
+
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('mainNoteContainer').classList.remove('hidden');
+                document.getElementById('controlsBar').classList.remove('hidden');
+                document.getElementById('repliesContainer').classList.remove('hidden');
+
+                renderTree();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading').textContent = 'Thread loading error.';
+            }
+        }
+
+        document.getElementById('btnDialogOnly').addEventListener('click', () => { dialogOnly = !dialogOnly; renderTree(); });
+        document.getElementById('btnSort').addEventListener('click', () => {
+            const order = ['conv', 'asc', 'desc'];
+            sortMode = order[(order.indexOf(sortMode) + 1) % order.length];
+            renderTree();
+        });
+
+        initThreads();
+    </script>
+</body>
+</html>
