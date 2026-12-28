@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Note View - Fused Activity</title>
+    <title>Note View</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
 <body class="bg-gray-900 text-gray-100 min-h-screen font-sans antialiased overflow-x-hidden">
@@ -255,11 +255,9 @@
 
         function renderActivityCardIntoElement(container, event, isMain = false) {
             let npub = '';
-            let profileLink = '#';
             let profilePageLink = '#';
             try {
                 npub = nip19.npubEncode(event.pubkey);
-                profileLink = `profile-social.html?npub=${npub}`;
                 profilePageLink = `profile.html?npub=${npub}`;
             } catch(e) {}
 
@@ -362,7 +360,6 @@
                             <span class="truncate max-w-[160px]">${name}</span>
                             <span class="text-[10px] text-gray-500 font-mono">(${npub ? `${npub.substring(0, 6)}...` : ''})</span>
                         </a>
-                        <a href="${profileLink}" target="_blank" class="text-[10px] text-gray-500 hover:underline shrink-0">(Social)</a>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
                         ${!isMain ? replyBadgeHtml : ''}
