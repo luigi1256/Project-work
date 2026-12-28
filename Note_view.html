@@ -258,7 +258,7 @@
             let profilePageLink = '#';
             try {
                 npub = nip19.npubEncode(event.pubkey);
-                profilePageLink = `profile.html?npub=${npub}`;
+                profilePageLink = `profile_view.html?npub=${npub}`;
             } catch(e) {}
 
             const meta = profilesCache.get(event.pubkey) || {};
