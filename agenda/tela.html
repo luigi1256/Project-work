@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tela Agenda WordArt</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Comic+Neue:wght@700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #2b2621;
+            --paper-color: #fdfbf7;
+            --dino-dark: #2b2b2b;
+            --shadow: 0 20px 40px rgba(0,0,0,0.4), 0 5px 15px rgba(0,0,0,0.2);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg-color);
+            font-family: 'Quicksand', sans-serif;
+            color: var(--dino-dark);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+            gap: 10px;
+        }
+        h1 {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.85rem;
+            color: #f4eee1;
+            text-shadow: 2px 2px 0 #000;
+        }
+        .bar, .nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+        .bar {
+            background: #3b302a;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 2px solid #5a483e;
+        }
+        input, select {
+            padding: 5px 8px;
+            border-radius: 4px;
+            border: 2px solid var(--dino-dark);
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+            background: #fff;
+        }
+        .btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.5rem;
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: 2px solid #222;
+            box-shadow: 0 3px 0 #222;
+            cursor: pointer;
+            background: #ff6b6b;
+            color: #fff;
+            text-decoration: none;
+        }
+        .btn.alt { background: #ffe66d; color: #222; }
+        .btn.cyan { background: #4ecdc4; color: #111; }
+        .btn.active { background: #ffe66d; color: #222; }
+        .sheet {
+            width: 210mm;
+            max-width: 92vw;
+            height: 65vh;
+            min-height: 440px;
+            background: var(--paper-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 2px solid #e0d4be;
+            position: relative;
+            overflow: hidden;
+            background-image: repeating-linear-gradient(
+                to bottom, transparent 0px, transparent 31px, rgba(43,43,43,0.08) 32px
+            );
+        }
+        .sheet-head {
+            padding: 8px 14px;
+            border-bottom: 1px dashed #d3c5ad;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: #5a483e;
+            display: flex;
+            justify-content: space-between;
+            background: rgba(253,251,247,0.92);
+        }
+        .box {
+            position: absolute;
+            padding: 8px 14px;
+            cursor: grab;
+            user-select: none;
+            white-space: pre-wrap;
+            max-width: 90%;
+            min-width: 90px;
+            border: 2px dashed transparent;
+            border-radius: 6px;
+        }
+        .box.selected { border-color: rgba(0,0,0,0.4); }
+        .box.editing { cursor: text; user-select: text; border-color: #ff3366; background: rgba(255,255,255,0.8); outline: none; }
+
+        .wa-style-arial {
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: 400;
+            color: #23201e;
+            letter-spacing: 0.01em;
+        }
+        .wa-style-tnr {
+            font-family: "Times New Roman", Times, Georgia, serif;
+            font-weight: 400;
+            color: #1f1b18;
+            line-height: 1.35;
+        }
+        .wa-style-tnr-italic {
+            font-family: "Times New Roman", Times, Georgia, serif;
+            font-style: italic;
+            color: #3a2f28;
+            line-height: 1.4;
+        }
+        .wa-style-courier {
+            font-family: "Courier New", Courier, monospace;
+            font-weight: 700;
+            color: #2d2a26;
+        }
+
+        .wa-style-1 { font-family: 'Comic Neue', cursive; font-weight: 700; color: #ff3366; text-shadow: 2px 2px 0 #ffcc00, 4px 4px 0 #333; transform: skewX(-10deg); }
+        .wa-style-2 { font-family: 'Press Start 2P', monospace; color: #00b4d8; text-shadow: 3px 3px 0 #03045e; }
+        .wa-style-3 { font-family: 'Quicksand', sans-serif; font-weight: 700; color: #70e000; text-shadow: 0 4px 0 #38b000; }
+        .wa-style-4 { font-family: 'Comic Neue', cursive; font-weight: 700; color: #ff8500; text-shadow: -2px -2px 0 #fff, 2px 2px 0 #000; }
+
+        .status { font-family: 'Press Start 2P', monospace; font-size: 0.5rem; color: #b5a48b; }
+    </style>
+</head>
+<body>
+    <h1>TELA AGENDA</h1>
+
+    <div class="bar">
+        <a class="btn alt" href="dashboard.html">Dashboard</a>
+        <a class="btn cyan" id="nylonLink" href="nylon.html">Nylon 33301</a>
+        <input type="date" id="dateInput">
+        <input type="text" id="titleInput" placeholder="Titolo giornata">
+        <button class="btn alt" onclick="saveMeta()">Salva Data</button>
+    </div>
+
+    <div class="nav">
+        <button class="btn active" id="tab-0" onclick="setSheet(0)">Foglio I</button>
+        <button class="btn" id="tab-1" onclick="setSheet(1)">Foglio II</button>
+        <button class="btn" id="tab-2" onclick="setSheet(2)">Foglio III</button>
+        <button class="btn" id="tab-3" onclick="setSheet(3)">Foglio IV</button>
+    </div>
+
+    <div class="bar">
+        <select id="styleSelect" onchange="applyStyle()">
+            <option value="wa-style-tnr" selected>Times New Roman</option>
+            <option value="wa-style-tnr-italic">Times Italic (Poeta)</option>
+            <option value="wa-style-arial">Arial</option>
+            <option value="wa-style-courier">Courier New (Macchina)</option>
+            <option value="wa-style-1">Retro Pink</option>
+            <option value="wa-style-2">Pixel Blue</option>
+            <option value="wa-style-3">Pixar Green</option>
+            <option value="wa-style-4">Pop Orange</option>
+        </select>
+        <select id="sizeSelect" onchange="applyStyle()">
+            <option value="16px">16 px</option>
+            <option value="18px" selected>18 px</option>
+            <option value="20px">20 px</option>
+            <option value="24px">24 px</option>
+            <option value="30px">30 px</option>
+        </select>
+        <button class="btn" onclick="addBox()">+ Box</button>
+        <button class="btn alt" onclick="removeSelected()">Elimina</button>
+        <button class="btn alt" onclick="exportJson()">Export JSON</button>
+        <label class="btn alt">Import JSON <input type="file" accept=".json" hidden onchange="importJson(event)"></label>
+        <button class="btn cyan" onclick="snap()">PNG</button>
+    </div>
+
+    <div class="sheet" id="sheet">
+        <div class="sheet-head">
+            <span id="headTitle">Foglio I</span>
+            <span id="headDate"></span>
+        </div>
+    </div>
+
+    <div class="status" id="status">Pronto</div>
+
+    <script>
+        const KEY = 'agenda_store_v1';
+        const STYLES = [
+            'wa-style-tnr', 'wa-style-tnr-italic', 'wa-style-arial', 'wa-style-courier',
+            'wa-style-1', 'wa-style-2', 'wa-style-3', 'wa-style-4'
+        ];
+        let currentDate = new Date().toISOString().slice(0, 10);
+        let currentSheet = 0;
+        let selected = null;
+        let zTop = 10;
+
+        function loadStore() {
+            try {
+                return JSON.parse(localStorage.getItem(KEY)) || { days: {} };
+            } catch {
+                return { days: {} };
+            }
+        }
+
+        function ensureDay(store, dateStr) {
+            if (!store.days[dateStr]) {
+                store.days[dateStr] = {
+                    title: '',
+                    sheets: [
+                        { name: 'Foglio I', boxes: [] },
+                        { name: 'Foglio II', boxes: [] },
+                        { name: 'Foglio III', boxes: [] },
+                        { name: 'Foglio IV', boxes: [] }
+                    ]
+                };
+            }
+            return store.days[dateStr];
+        }
+
+        function saveCurrent() {
+            const store = loadStore();
+            const day = ensureDay(store, currentDate);
+            const sheet = day.sheets[currentSheet];
+            const els = [...document.querySelectorAll('#sheet .box')];
+            sheet.boxes = els.map(el => ({
+                text: el.innerText,
+                style: STYLES.find(c => el.classList.contains(c)) || 'wa-style-tnr',
+                fontSize: el.style.fontSize || '18px',
+                left: el.style.left || '40px',
+                top: el.style.top || '70px',
+                zIndex: Number(el.style.zIndex || 10)
+            }));
+            localStorage.setItem(KEY, JSON.stringify(store));
+            document.getElementById('status').textContent = `Salvato ${currentDate}`;
+        }
+
+        function renderSheet() {
+            const store = loadStore();
+            const day = ensureDay(store, currentDate);
+            const sheet = day.sheets[currentSheet];
+           
+            document.getElementById('dateInput').value = currentDate;
+            document.getElementById('titleInput').value = day.title || '';
+            document.getElementById('headTitle').textContent = day.title ? `${sheet.name} — ${day.title}` : sheet.name;
+            document.getElementById('headDate').textContent = currentDate;
+            document.getElementById('nylonLink').href = `nylon.html#data=${currentDate}`;
+
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`tab-${i}`).classList.toggle('active', i === currentSheet);
+            }
+
+            const container = document.getElementById('sheet');
+            container.querySelectorAll('.box').forEach(b => b.remove());
+            selected = null;
+
+            sheet.boxes.forEach(b => container.appendChild(makeBox(b)));
+        }
+
+        function makeBox(data) {
+            const div = document.createElement('div');
+            div.className = `box ${data.style}`;
+            div.style.fontSize = data.fontSize;
+            div.style.left = data.left;
+            div.style.top = data.top;
+            div.style.zIndex = data.zIndex || ++zTop;
+            div.innerText = data.text || '';
+
+            let dragging = false, sx = 0, sy = 0, ol = 0, ot = 0;
+            div.addEventListener('pointerdown', e => {
+                document.querySelectorAll('.box.selected').forEach(x => x.classList.remove('selected'));
+                selected = div;
+                div.classList.add('selected');
+                div.style.zIndex = ++zTop;
+                if (div.isContentEditable) return;
+                dragging = true;
+                div.setPointerCapture(e.pointerId);
+                sx = e.clientX; sy = e.clientY;
+                ol = div.offsetLeft; ot = div.offsetTop;
+            });
+            div.addEventListener('pointermove', e => {
+                if (!dragging) return;
+                const sheet = document.getElementById('sheet');
+                const maxL = Math.max(0, sheet.clientWidth - div.offsetWidth);
+                const maxT = Math.max(40, sheet.clientHeight - div.offsetHeight);
+                div.style.left = Math.min(Math.max(0, ol + e.clientX - sx), maxL) + 'px';
+                div.style.top = Math.min(Math.max(40, ot + e.clientY - sy), maxT) + 'px';
+            });
+            const stop = e => {
+                if (!dragging) return;
+                dragging = false;
+                if (div.hasPointerCapture(e.pointerId)) div.releasePointerCapture(e.pointerId);
+                saveCurrent();
+            };
+            div.addEventListener('pointerup', stop);
+            div.addEventListener('pointercancel', stop);
+
+            div.addEventListener('dblclick', e => {
+                e.stopPropagation();
+                div.contentEditable = 'true';
+                div.classList.add('editing');
+                div.focus();
+            });
+            div.addEventListener('blur', () => {
+                div.contentEditable = 'false';
+                div.classList.remove('editing');
+                saveCurrent();
+            });
+            return div;
+        }
+
+        function addBox() {
+            const count = document.querySelectorAll('#sheet .box').length;
+            const div = makeBox({
+                text: 'Nota',
+                style: document.getElementById('styleSelect').value,
+                fontSize: document.getElementById('sizeSelect').value,
+                left: '40px',
+                top: Math.min(70 + count * 50, 280) + 'px',
+                zIndex: ++zTop
+            });
+            document.getElementById('sheet').appendChild(div);
+            saveCurrent();
+        }
+
+        function removeSelected() {
+            if (!selected) return;
+            selected.remove();
+            selected = null;
+            saveCurrent();
+        }
+
+        function applyStyle() {
+            if (!selected) return;
+            divStyles = STYLES;
+            selected.classList.remove(...STYLES);
+            selected.classList.add(document.getElementById('styleSelect').value);
+            selected.style.fontSize = document.getElementById('sizeSelect').value;
+            saveCurrent();
+        }
+
+        function setSheet(i) {
+            saveCurrent();
+            currentSheet = i;
+            renderSheet();
+        }
+
+        function saveMeta() {
+            saveCurrent();
+            const store = loadStore();
+            const nextDate = document.getElementById('dateInput').value || currentDate;
+            const nextTitle = document.getElementById('titleInput').value.trim();
+            const day = ensureDay(store, nextDate);
+            day.title = nextTitle;
+            currentDate = nextDate;
+            localStorage.setItem(KEY, JSON.stringify(store));
+            renderSheet();
+        }
+
+        function exportJson() {
+            saveCurrent();
+            const blob = new Blob([localStorage.getItem(KEY) || '{"days":{}}'], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'agenda_store.json';
+            a.click();
+        }
+
+        function importJson(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            file.text().then(txt => {
+                const parsed = JSON.parse(txt);
+                if (parsed && typeof parsed.days === 'object') {
+                    localStorage.setItem(KEY, JSON.stringify(parsed));
+                    renderSheet();
+                }
+            });
+        }
+
+        function snap() {
+            const el = document.getElementById('sheet');
+            html2canvas(el, { scale: 2, backgroundColor: '#fdfbf7' }).then(c => {
+                const a = document.createElement('a');
+                a.download = `${currentDate}-foglio-${currentSheet + 1}.png`;
+                a.href = c.toDataURL('image/png');
+                a.click();
+            });
+        }
+
+        const hashDate = new URLSearchParams(location.hash.slice(1)).get('data');
+        if (hashDate) currentDate = hashDate;
+        renderSheet();
+    </script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nylon — Sync</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #2b2621;
+            color: #f4eee1;
+            font-family: 'Quicksand', sans-serif;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+        h1 { font-family: 'Press Start 2P', monospace; font-size: 0.85rem; text-shadow: 2px 2px 0 #000; }
+        .panel {
+            width: 100%;
+            max-width: 860px;
+            background: #3b302a;
+            border: 2px solid #5a483e;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        input {
+            padding: 6px 8px;
+            border-radius: 4px;
+            border: 2px solid #222;
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+            background: #fff;
+            color: #222;
+        }
+        .btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.5rem;
+            padding: 7px 11px;
+            border-radius: 4px;
+            border: 2px solid #222;
+            box-shadow: 0 3px 0 #222;
+            cursor: pointer;
+            background: #ffe66d;
+            color: #222;
+            text-decoration: none;
+        }
+        .btn.cyan { background: #4ecdc4; color: #111; }
+        .btn.red { background: #ff6b6b; color: #fff; }
+        .sheet-card {
+            background: #fdfbf7;
+            color: #2b2b2b;
+            border-radius: 8px;
+            padding: 12px;
+            border: 2px solid #e0d4be;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .sheet-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+        .tag {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.45rem;
+            padding: 3px 7px;
+            border-radius: 4px;
+            background: #e0d4be;
+            color: #222;
+        }
+        .tag.ok { background: #70e000; }
+        .tag.diff { background: #ffe66d; }
+        .tag.miss { background: #ff6b6b; color: #fff; }
+        pre {
+            background: #f3eee4;
+            padding: 8px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-size: 0.85rem;
+            max-height: 160px;
+            overflow: auto;
+        }
+        #qrBox canvas { border-radius: 6px; }
+        .status { font-size: 0.88rem; color: #ffe66d; }
+    </style>
+</head>
+<body>
+    <h1>NYLON · SYNC 33301</h1>
+
+    <div class="panel">
+        <div class="row">
+            <a class="btn" id="backTela" href="tela.html">Torna alla Tela</a>
+            <a class="btn" href="dashboard.html">Dashboard</a>
+            <input type="date" id="dateInput">
+            <input type="password" id="saltInput" placeholder="Sale locale per tag d" style="min-width:190px;">
+            <button class="btn cyan" id="btnFetch">Controlla Relay</button>
+        </div>
+        <div class="row">
+            <button class="btn" id="btnNip07">Login NIP-07</button>
+            <button class="btn" id="btnNip55">Login NIP-55 (Amber)</button>
+            <button class="btn" id="btnNip46">Login NIP-46 (QR)</button>
+            <button class="btn red" id="btnLogout">Logout</button>
+            <span class="status" id="authStatus">Non connesso</span>
+        </div>
+        <div id="qrBox"></div>
+    </div>
+
+    <div class="panel" id="sheetsList"></div>
+
+    <script type="module">
+        import { SimplePool } from 'https://esm.sh/nostr-tools@2.10.3';
+        import { NostrSignerManager } from '../nostr-signer_manager.js'
+        import { NostrEncryption } from './nostr_encryption.js';
+
+        const STORE_KEY = 'agenda_store_v1';
+        const SALT_KEY = 'nylon_d_salt_v1';
+        const RELAYS = ['wss://offchain.pub', 'wss://nos.lol'];
+
+        const signer = new NostrSignerManager({ relays: RELAYS });
+        const encryption = new NostrEncryption(signer);
+        const pool = new SimplePool();
+
+        const params = new URLSearchParams(location.hash.slice(1));
+        let currentDate = params.get('data') || new Date().toISOString().slice(0, 10);
+
+        const dateInput = document.getElementById('dateInput');
+        const saltInput = document.getElementById('saltInput');
+        const authStatus = document.getElementById('authStatus');
+        const sheetsList = document.getElementById('sheetsList');
+
+        dateInput.value = currentDate;
+        saltInput.value = localStorage.getItem(SALT_KEY) || '';
+        document.getElementById('backTela').href = `tela.html#data=${currentDate}`;
+
+        const remoteByD = new Map(); 
+
+        function updateAuthUi() {
+            document.getElementById('backTela').href = `tela.html#data=${currentDate}`;
+            authStatus.textContent = signer.userPubkey
+                ? `${signer.activeMethod || 'Sessione'} · ${signer.userPubkey.slice(0, 10)}…`
+                : 'Non connesso';
+        }
+
+        async function sha256Hex(str) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+            return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function deriveD(dateStr, sheetIndex) {
+            const salt = saltInput.value.trim();
+            localStorage.setItem(SALT_KEY, salt);
+            return sha256Hex(`${salt}:${dateStr}:sheet-${sheetIndex}`);
+        }
+
+        function loadDaySheets(dateStr) {
+            try {
+                const store = JSON.parse(localStorage.getItem(STORE_KEY)) || { days: {} };
+                const day = store.days[dateStr];
+                if (!day) return [0, 1, 2, 3].map(i => ({ index: i, name: `Foglio ${i + 1}`, text: '' }));
+                return [0, 1, 2, 3].map(i => {
+                    const s = (day.sheets && day.sheets[i]) || { name: `Foglio ${i + 1}`, boxes: [] };
+                    const text = (s.boxes || []).map(b => (b.text || '').trim()).filter(Boolean).join('\n');
+                    return { index: i, name: s.name || `Foglio ${i + 1}`, text };
+                });
+            } catch {
+                return [0, 1, 2, 3].map(i => ({ index: i, name: `Foglio ${i + 1}`, text: '' }));
+            }
+        }
+
+        function applyRemoteTextToLocal(dateStr, sheetIndex, text) {
+            const store = JSON.parse(localStorage.getItem(STORE_KEY) || '{"days":{}}');
+            if (!store.days[dateStr]) {
+                store.days[dateStr] = {
+                    title: '',
+                    sheets: [0, 1, 2, 3].map(i => ({ name: `Foglio ${i + 1}`, boxes: [] }))
+                };
+            }
+            const day = store.days[dateStr];
+            const prevBoxes = (day.sheets[sheetIndex] && day.sheets[sheetIndex].boxes) || [];
+            const firstStyle = prevBoxes[0]?.style || 'wa-style-tnr';
+            const firstSize = prevBoxes[0]?.fontSize || '18px';
+            day.sheets[sheetIndex] = {
+                name: `Foglio ${sheetIndex + 1}`,
+                boxes: text ? [{ text, style: firstStyle, fontSize: firstSize, left: '40px', top: '70px', zIndex: 10 }] : []
+            };
+            localStorage.setItem(STORE_KEY, JSON.stringify(store));
+        }
+
+        async function encryptSelfNip44(plaintext) {
+            if (!signer.userPubkey) throw new Error('Connetti prima un signer.');
+            if (signer.activeMethod === 'NIP-07' && window.nostr?.nip44?.encrypt) {
+                return await window.nostr.nip44.encrypt(signer.userPubkey, plaintext);
+            }
+            throw new Error('NIP-44 non ancora cablato per questo metodo di firma in nostr_signer_manager.js');
+        }
+
+        async function decryptSelfNip44(ciphertext) {
+            if (!signer.userPubkey) throw new Error('Connetti prima un signer.');
+            if (signer.activeMethod === 'NIP-07' && window.nostr?.nip44?.decrypt) {
+                return await window.nostr.nip44.decrypt(signer.userPubkey, ciphertext);
+            }
+            throw new Error('Decifratura NIP-44 non disponibile per questo metodo.');
+        }
+
+        async function fetchDayEvents() {
+            if (!signer.userPubkey) {
+                authStatus.textContent = 'Collega prima una pubkey.';
+                return;
+            }
+            remoteByD.clear();
+            const sheets = loadDaySheets(currentDate);
+            const dMap = new Map();
+            for (const s of sheets) {
+                dMap.set(await deriveD(currentDate, s.index), s.index);
+            }
+
+            const events = await pool.querySync(RELAYS, {
+                kinds: [33301],
+                authors: [signer.userPubkey],
+                '#d': [...dMap.keys()]
+            });
+
+            for (const ev of events) {
+                const dTag = (ev.tags.find(t => t[0] === 'd') || [])[1];
+                if (!dTag) continue;
+                const prev = remoteByD.get(dTag);
+                if (!prev || ev.created_at > prev.event.created_at) {
+                    let text = '';
+                    try {
+                        const dec = await encryption.decryptSelf(ev.content);
+                        text = (JSON.parse(dec).text || '').trim();
+                    } catch {
+                        text = '[Errore decifratura NIP-44]';
+                    }
+                    remoteByD.set(dTag, { event: ev, text, hash: await sha256Hex(text) });
+                }
+            }
+            await renderSheets();
+        }
+
+        async function publishSheet(sheetIndex) {
+            const sheets = loadDaySheets(currentDate);
+            const sheet = sheets[sheetIndex];
+            if (!sheet.text) return;
+
+            const d = await deriveD(currentDate, sheetIndex);
+            const payload = JSON.stringify({ text: sheet.text, sensitive: false });
+            const ciphertext = await encryption.encryptSelf(payload);
+
+            const unsigned = {
+                kind: 33301,
+                created_at: Math.floor(Date.now() / 1000),
+                tags: [['d', d]],
+                content: ciphertext
+            };
+
+            const signed = await signer.signEvent(unsigned);
+            await Promise.any(pool.publish(RELAYS, signed));
+            await fetchDayEvents();
+        }
+
+        async function renderSheets() {
+            const sheets = loadDaySheets(currentDate);
+            sheetsList.innerHTML = '';
+
+            for (const s of sheets) {
+                const d = await deriveD(currentDate, s.index);
+                const localHash = await sha256Hex(s.text);
+                const remote = remoteByD.get(d);
+
+                let stateLabel = 'VUOTO';
+                let stateClass = '';
+                if (!s.text && !remote) {
+                    stateLabel = 'VUOTO (NO EVENTO)';
+                } else if (!remote) {
+                    stateLabel = 'SOLO LOCALE';
+                    stateClass = 'miss';
+                } else if (remote.hash === localHash) {
+                    stateLabel = 'ALLINEATO';
+                    stateClass = 'ok';
+                } else {
+                    stateLabel = 'DIFFERENTE';
+                    stateClass = 'diff';
+                }
+
+                const card = document.createElement('div');
+                card.className = 'sheet-card';
+                card.innerHTML = `
+                    <div class="sheet-top">
+                        <span>${s.name} · d=${d.slice(0, 12)}…</span>
+                        <span class="tag ${stateClass}">${stateLabel}</span>
+                    </div>
+                    <div><strong>Locale:</strong></div>
+                    <pre>${s.text || '(vuoto)'}</pre>
+                    <div><strong>Remoto 33301:</strong></div>
+                    <pre>${remote ? remote.text : '(nessun evento)'}</pre>
+                    <div class="row">
+                        ${s.text ? `<button class="btn cyan" data-pub="${s.index}">${remote ? 'Aggiorna 33301' : 'Crea 33301'}</button>` : ''}
+                        ${remote ? `<button class="btn" data-pull="${s.index}">Applica Remoto</button>` : ''}
+                    </div>
+                `;
+                sheetsList.appendChild(card);
+            }
+
+            sheetsList.querySelectorAll('[data-pub]').forEach(btn => {
+                btn.onclick = () => publishSheet(Number(btn.dataset.pub)).catch(e => alert(e.message));
+            });
+            sheetsList.querySelectorAll('[data-pull]').forEach(btn => {
+                btn.onclick = async () => {
+                    const idx = Number(btn.dataset.pull);
+                    const d = await deriveD(currentDate, idx);
+                    const rem = remoteByD.get(d);
+                    if (!rem) return;
+                    applyRemoteTextToLocal(currentDate, idx, rem.text);
+                    await renderSheets();
+                };
+            });
+        }
+
+        document.getElementById('btnNip07').onclick = async () => {
+            try { await signer.connectNip07(); updateAuthUi(); await fetchDayEvents(); }
+            catch (e) { alert(e.message); }
+        };
+        document.getElementById('btnNip55').onclick = () => signer.connectNip55();
+        document.getElementById('btnNip46').onclick = () => {
+            signer.connectNip46(document.getElementById('qrBox'), async () => {
+                updateAuthUi();
+                await fetchDayEvents();
+            }).catch(e => alert(e.message));
+        };
+        document.getElementById('btnLogout').onclick = () => { signer.logout(); updateAuthUi(); remoteByD.clear(); renderSheets(); };
+        document.getElementById('btnFetch').onclick = () => fetchDayEvents().catch(e => alert(e.message));
+        dateInput.onchange = () => { currentDate = dateInput.value; updateAuthUi(); fetchDayEvents(); };
+
+        signer.handleCallback(async () => {
+            updateAuthUi();
+            await fetchDayEvents();
+        }, async (signedEvent, err) => {
+            if (err) return alert(err.message);
+            if (signedEvent) {
+                await Promise.any(pool.publish(RELAYS, signedEvent));
+                await fetchDayEvents();
+            }
+        });
+
+        updateAuthUi();
+        renderSheets();
+    </script>
+</body>
+</html>

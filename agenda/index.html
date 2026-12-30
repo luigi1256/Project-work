@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Calendario Agenda</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #2b2621;
+            color: #f4eee1;
+            font-family: 'Quicksand', sans-serif;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+        h1 { font-family: 'Press Start 2P', monospace; font-size: 0.9rem; text-shadow: 2px 2px 0 #000; }
+        .bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            background: #3b302a;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 2px solid #5a483e;
+        }
+        .btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.52rem;
+            padding: 7px 11px;
+            border-radius: 4px;
+            border: 2px solid #222;
+            box-shadow: 0 3px 0 #222;
+            cursor: pointer;
+            background: #ffe66d;
+            color: #222;
+            text-decoration: none;
+        }
+        .btn.cyan { background: #4ecdc4; color: #111; }
+        .stats { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        .card {
+            background: #3b302a;
+            border: 2px solid #5a483e;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 0.9rem;
+        }
+        .active-strip-wrap {
+            width: 100%;
+            max-width: 920px;
+            background: #3b302a;
+            border: 2px solid #5a483e;
+            border-radius: 8px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .active-strip-label {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.5rem;
+            color: #ffe66d;
+        }
+        .active-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: thin;
+        }
+        .active-chip {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fdfbf7;
+            color: #2b2b2b;
+            text-decoration: none;
+            border: 2px solid #ff6b6b;
+            border-radius: 999px;
+            padding: 5px 11px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .active-chip span.count {
+            background: #ff6b6b;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.42rem;
+            padding: 2px 5px;
+            border-radius: 999px;
+        }
+        .active-empty {
+            font-size: 0.85rem;
+            color: #b5a48b;
+        }
+        .grid {
+            width: 100%;
+            max-width: 920px;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+        .dow {
+            text-align: center;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.5rem;
+            color: #b5a48b;
+            padding: 6px 0;
+        }
+        .day {
+            min-height: 92px;
+            background: #fdfbf7;
+            color: #2b2b2b;
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-decoration: none;
+            border: 2px solid #e0d4be;
+        }
+        .day.empty { background: rgba(253,251,247,0.12); border-color: transparent; pointer-events: none; }
+        .day.has-notes { border-color: #ff6b6b; box-shadow: inset 0 0 0 2px #ffe66d; }
+        .num { font-weight: 700; font-size: 0.95rem; }
+        .meta { font-size: 0.78rem; color: #5a483e; }
+        .badge {
+            align-self: flex-start;
+            background: #ff6b6b;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.45rem;
+            padding: 3px 6px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>DASHBOARD AGENDA</h1>
+
+    <div class="bar">
+        <button class="btn" onclick="shiftMonth(-1)">Mese Prec</button>
+        <span id="monthLabel" style="align-self:center; font-weight:700; padding:0 6px;"></span>
+        <button class="btn" onclick="shiftMonth(1)">Mese Succ</button>
+        <a class="btn cyan" href="tela.html">Apri Tela</a>
+        <button class="btn" onclick="exportTxt()">Export agenda.txt</button>
+        <button class="btn" onclick="exportJson()">Export JSON</button>
+        <label class="btn">Import JSON <input type="file" accept=".json" hidden onchange="importJson(event)"></label>
+    </div>
+
+    <div class="stats">
+        <div class="card">Giorni attivi nel mese: <strong id="statDays">0</strong></div>
+        <div class="card">Box totali nel mese: <strong id="statBoxes">0</strong></div>
+    </div>
+
+    <div class="active-strip-wrap">
+        <div class="active-strip-label">GIORNI ATTIVI DEL MESE</div>
+        <div class="active-strip" id="activeDaysStrip"></div>
+    </div>
+
+    <div class="grid" id="calendar"></div>
+
+    <script>
+        const KEY = 'agenda_store_v1';
+        const now = new Date();
+        let viewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+
+        function loadStore() {
+            try { return JSON.parse(localStorage.getItem(KEY)) || { days: {} }; }
+            catch { return { days: {} }; }
+        }
+
+        function shiftMonth(delta) {
+            viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1);
+            render();
+        }
+
+        function countBoxes(dayObj) {
+            if (!dayObj || !Array.isArray(dayObj.sheets)) return 0;
+            return dayObj.sheets.reduce((acc, s) => acc + (s.boxes ? s.boxes.length : 0), 0);
+        }
+
+        function render() {
+            const store = loadStore();
+            const year = viewDate.getFullYear();
+            const month = viewDate.getMonth();
+            document.getElementById('monthLabel').textContent =
+                viewDate.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+
+            const grid = document.getElementById('calendar');
+            grid.innerHTML = '';
+            ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].forEach(d => {
+                const el = document.createElement('div');
+                el.className = 'dow';
+                el.textContent = d;
+                grid.appendChild(el);
+            });
+
+            const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                const empty = document.createElement('div');
+                empty.className = 'day empty';
+                grid.appendChild(empty);
+            }
+
+            let activeDays = 0;
+            let totalBoxes = 0;
+            const activeList = [];
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const iso = `${year}-${String(month + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const dayObj = store.days[iso];
+                const boxes = countBoxes(dayObj);
+                const title = dayObj && dayObj.title ? dayObj.title.trim() : '';
+                const isActive = boxes > 0 || Boolean(title);
+                if (isActive) {
+                    activeDays++;
+                    activeList.push({ d, iso, title, boxes });
+                }
+                totalBoxes += boxes;
+
+                const a = document.createElement('a');
+                a.className = `day ${boxes > 0 ? 'has-notes' : ''}`;
+                a.href = `tela.html#data=${iso}`;
+                a.innerHTML = `
+                    <div class="num">${d}</div>
+                    <div class="meta">${title}</div>
+                    ${boxes > 0 ? `<div class="badge">${boxes} box</div>` : ''}
+                `;
+                grid.appendChild(a);
+            }
+
+            const strip = document.getElementById('activeDaysStrip');
+            strip.innerHTML = '';
+            if (activeList.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.className = 'active-empty';
+                emptyMsg.textContent = 'Nessun giorno attivo in questo mese.';
+                strip.appendChild(emptyMsg);
+            } else {
+                activeList.forEach(item => {
+                    const chip = document.createElement('a');
+                    chip.className = 'active-chip';
+                    chip.href = `tela.html#data=${item.iso}`;
+                    const label = item.title ? `${item.d} · ${item.title}` : `${item.d}`;
+                    chip.innerHTML = `${label} <span class="count">${item.boxes}</span>`;
+                    strip.appendChild(chip);
+                });
+            }
+
+            document.getElementById('statDays').textContent = activeDays;
+            document.getElementById('statBoxes').textContent = totalBoxes;
+        }
+
+        function exportTxt() {
+            const store = loadStore();
+            const dates = Object.keys(store.days).sort();
+            const lines = dates.map(iso => {
+                const day = store.days[iso];
+                const testo = (day.sheets || [])
+                    .flatMap(s => (s.boxes || []).map(b => `[${s.name}] ${b.text}`))
+                    .join('\n');
+                return `Titolo: ${day.title || ''}\nData: ${iso}\nTesto:\n${testo}\n--------`;
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'agenda.txt';
+            a.click();
+        }
+
+        function exportJson() {
+            const blob = new Blob([localStorage.getItem(KEY) || '{"days":{}}'], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'agenda_store.json';
+            a.click();
+        }
+
+        function importJson(ev) {
+            const file = ev.target.files[0];
+            if (!file) return;
+            file.text().then(txt => {
+                const parsed = JSON.parse(txt);
+                if (parsed && typeof parsed.days === 'object') {
+                    localStorage.setItem(KEY, JSON.stringify(parsed));
+                    render();
+                }
+            });
+        }
+
+        render();
+    </script>
+</body>
+</html>
