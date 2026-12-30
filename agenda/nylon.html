@@ -94,7 +94,7 @@
     <div class="panel">
         <div class="row">
             <a class="btn" id="backTela" href="tela.html">Torna alla Tela</a>
-            <a class="btn" href="dashboard.html">Dashboard</a>
+            <a class="btn" href="index.html">Dashboard</a>
             <input type="date" id="dateInput">
             <input type="password" id="saltInput" placeholder="Sale locale per tag d" style="min-width:190px;">
             <button class="btn cyan" id="btnFetch">Controlla Relay</button>
@@ -334,7 +334,23 @@
         };
         document.getElementById('btnLogout').onclick = () => { signer.logout(); updateAuthUi(); remoteByD.clear(); renderSheets(); };
         document.getElementById('btnFetch').onclick = () => fetchDayEvents().catch(e => alert(e.message));
-        dateInput.onchange = () => { currentDate = dateInput.value; updateAuthUi(); fetchDayEvents(); };
+        dateInput.onchange = async () => {
+        if (!dateInput.value) return;
+        currentDate = dateInput.value;
+        remoteByD.clear();
+        history.replaceState(null, '', `#data=${currentDate}`);
+        updateAuthUi();
+        await renderSheets();
+        if (signer.userPubkey) {
+            await fetchDayEvents();
+        }
+    };
+
+    saltInput.onchange = async () => {
+        remoteByD.clear();
+        await renderSheets();
+    };
+
 
         signer.handleCallback(async () => {
             updateAuthUi();

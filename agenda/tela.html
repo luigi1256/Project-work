@@ -142,7 +142,7 @@
     <h1>TELA AGENDA</h1>
 
     <div class="bar">
-        <a class="btn alt" href="dashboard.html">Dashboard</a>
+        <a class="btn alt" href="index.html">Dashboard</a>
         <a class="btn cyan" id="nylonLink" href="nylon.html">Nylon 33301</a>
         <input type="date" id="dateInput">
         <input type="text" id="titleInput" placeholder="Titolo giornata">
@@ -208,6 +208,27 @@
                 return { days: {} };
             }
         }
+
+        function onDateChange() {
+            const input = document.getElementById('dateInput');
+            if (!input.value) return;
+            saveCurrent();
+            currentDate = input.value;
+            renderSheet();
+        }
+
+        function saveMeta() {
+            saveCurrent();
+            const store = loadStore();
+            const nextDate = document.getElementById('dateInput').value || currentDate;
+            const nextTitle = document.getElementById('titleInput').value.trim();
+            const day = ensureDay(store, nextDate);
+            day.title = nextTitle;
+            currentDate = nextDate;
+            localStorage.setItem(KEY, JSON.stringify(store));
+            renderSheet();
+        }
+
 
         function ensureDay(store, dateStr) {
             if (!store.days[dateStr]) {
@@ -338,28 +359,16 @@
 
         function applyStyle() {
             if (!selected) return;
-            divStyles = STYLES;
             selected.classList.remove(...STYLES);
             selected.classList.add(document.getElementById('styleSelect').value);
             selected.style.fontSize = document.getElementById('sizeSelect').value;
             saveCurrent();
         }
 
+
         function setSheet(i) {
             saveCurrent();
             currentSheet = i;
-            renderSheet();
-        }
-
-        function saveMeta() {
-            saveCurrent();
-            const store = loadStore();
-            const nextDate = document.getElementById('dateInput').value || currentDate;
-            const nextTitle = document.getElementById('titleInput').value.trim();
-            const day = ensureDay(store, nextDate);
-            day.title = nextTitle;
-            currentDate = nextDate;
-            localStorage.setItem(KEY, JSON.stringify(store));
             renderSheet();
         }
 
@@ -394,9 +403,13 @@
             });
         }
 
+        const dateInputEl = document.getElementById('dateInput');
+        dateInputEl.addEventListener('change', onDateChange);
+
         const hashDate = new URLSearchParams(location.hash.slice(1)).get('data');
         if (hashDate) currentDate = hashDate;
         renderSheet();
+
     </script>
 </body>
 </html>
