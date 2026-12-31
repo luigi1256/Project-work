@@ -175,6 +175,33 @@ wss://nos.lol</textarea>
       return div.innerHTML;
   }
 
+  function normalizeRelayUrls(urls = []) {
+  const seen = new Set();
+  const out = [];
+
+  for (const raw of urls) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    if (!/^wss?:\/\/[a-z0-9.-]+(?::\d+)?(?:\/.*)?$/i.test(trimmed)) continue;
+
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') continue;
+      if (!parsed.hostname || !parsed.hostname.includes('.')) continue;
+      const cleanUrl = parsed.toString().replace(/\/+$/, '');
+      if (!seen.has(cleanUrl)) {
+        seen.add(cleanUrl);
+        out.push(cleanUrl);
+      }
+    } catch (_) {
+
+    }
+  }
+
+  return out;
+}
+
+
 
   function loadChatHistory() {
     const history = JSON.parse(localStorage.getItem('publisher_comment_history') || '[]');
@@ -204,94 +231,132 @@ wss://nos.lol</textarea>
     loadChatHistory();
   });
 
-  async function resolveTargetEvent(inputVal) {
-    inputVal = inputVal.trim();
-    const infoBox = document.getElementById('target-info');
+  function sanitizeRelayList(urls = []) {
+  const seen = new Set();
+  const clean = [];
 
-    if (!inputVal) {
-      infoBox.textContent = "Enter a valid target.";
-      return null;
-    }
-
-    infoBox.textContent = "⏳ Target analysis and recovery underway...";
-
-    if (inputVal.startsWith('http://') || inputVal.startsWith('https://')) {
-      infoBox.textContent = `🌐 Risorsa Web (NIP-73)`;
-      return {
-        root: inputVal,
-        target: inputVal,
-        kind: 'web',
-        author: '',
-        isAddressable: false,
-        relays: [],
-        parentEvent: null
-      };
-    }
-
-    if (inputVal.startsWith('naddr1')) {
-      try {
-        const decoded = nip19.decode(inputVal);
-        if (decoded.type === 'naddr') {
-          const { kind, pubkey, identifier, relays } = decoded.data;
-          const coordinate = `${kind}:${pubkey}:${identifier}`;
-          infoBox.textContent = `✅ Target naddr (Kind ${kind})`;
-          return {
-            root: coordinate,
-            target: coordinate,
-            kind: kind,
-            author: pubkey,
-            isAddressable: true,
-            relays: relays || [],
-            parentEvent: null
-          };
-        }
-      } catch (e) { console.error("Naddr decoding error:", e); }
-    }
-
-    let eventId = inputVal;
-    let hintRelays = [];
-
-    if (inputVal.startsWith('nevent1')) {
-      try {
-        const decoded = nip19.decode(inputVal);
-        if (decoded.type === 'nevent') {
-          eventId = decoded.data.id;
-          hintRelays = decoded.data.relays || [];
-        }
-      } catch (e) { console.error("nevent decoding errort:", e); }
-    } else if (inputVal.startsWith('note1')) {
-      try {
-        const decoded = nip19.decode(inputVal);
-        if (decoded.type === 'note') {
-          eventId = decoded.data;
-        }
-      } catch (e) { console.error("note decoding error:", e); }
-    }
-
-    const pool = new SimplePool();
-    const activeRelays = relayUrls.length > 0 ? relayUrls : ['wss://relay.damus.io', 'wss://nos.lol'];
+  for (const raw of urls) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    if (!trimmed || /^wss?:\/\/?$/i.test(trimmed)) continue;
 
     try {
-      infoBox.textContent = `🔍 Relay query for ID ${eventId.substring(0, 8)}...`;
-      const ev = await pool.get(activeRelays, { ids: [eventId] });
-      pool.close(activeRelays);
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') continue;
+      if (!parsed.hostname || !parsed.hostname.includes('.')) continue;
+      const normalized = parsed.toString().replace(/\/+$/, '');
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        clean.push(normalized);
+      }
+    } catch (_) {
+      // Ignora relay non validi come "wss://"
+    }
+  }
 
-      if (ev) {
-        
-        if (ev.kind === 1) {
-          const hasRepliedTag = ev.tags.some(t => t[0] === 'e');
-          if (hasRepliedTag) {
-            infoBox.textContent = `No target loaded.`;
-            alert("This event is a Kind 1 response (NIP-10). Publisher Studio only supports NIP-22 comments (Kind 1111) on root notes or 1111 comments, not standard note replicas.");
-            document.getElementById('output').textContent="";
-            document.getElementById('comment-target').value = "";
-            return null;
-          }
+  return clean;
+}
+
+async function resolveTargetEvent(inputVal) {
+  inputVal = (inputVal || '').trim();
+  const infoBox = document.getElementById('target-info');
+
+  if (!inputVal) {
+    infoBox.textContent = "Enter a valid target.";
+    return null;
+  }
+
+  infoBox.textContent = "⏳ Target analysis and recovery underway...";
+
+  if (inputVal.startsWith('http://') || inputVal.startsWith('https://')) {
+    infoBox.textContent = "🌐 Risorsa Web (NIP-73)";
+    return {
+      root: inputVal,
+      target: inputVal,
+      kind: 'web',
+      author: '',
+      isAddressable: false,
+      relays: [],
+      parentEvent: null
+    };
+  }
+
+  if (inputVal.startsWith('naddr1')) {
+    try {
+      const decoded = nip19.decode(inputVal);
+      if (decoded.type === 'naddr') {
+        const { kind, pubkey, identifier, relays } = decoded.data;
+        const coordinate = `${kind}:${pubkey}:${identifier}`;
+        infoBox.textContent = `✅ Target naddr (Kind ${kind})`;
+        return {
+          root: coordinate,
+          target: coordinate,
+          kind,
+          author: pubkey,
+          isAddressable: true,
+          relays: sanitizeRelayList(relays || []),
+          parentEvent: null
+        };
+      }
+    } catch (e) {
+      console.error("Naddr decoding error:", e);
+    }
+  }
+
+  let eventId = inputVal;
+  let hintRelays = [];
+
+  if (inputVal.startsWith('nevent1')) {
+    try {
+      const decoded = nip19.decode(inputVal);
+      if (decoded.type === 'nevent') {
+        eventId = decoded.data.id;
+        hintRelays = sanitizeRelayList(decoded.data.relays || []);
+      }
+    } catch (e) {
+      console.error("nevent decoding error:", e);
+    }
+  } else if (inputVal.startsWith('note1')) {
+    try {
+      const decoded = nip19.decode(inputVal);
+      if (decoded.type === 'note') {
+        eventId = decoded.data;
+      }
+    } catch (e) {
+      console.error("note decoding error:", e);
+    }
+  }
+
+  const fallbackRelays = ['wss://relay.damus.io', 'wss://nos.lol'];
+  const baseRelays = sanitizeRelayList(Array.isArray(relayUrls) ? relayUrls : []);
+  const queryRelays = sanitizeRelayList([
+    ...(baseRelays.length > 0 ? baseRelays : fallbackRelays),
+    ...hintRelays
+  ]);
+  const relaysToUse = queryRelays.length > 0 ? queryRelays : fallbackRelays;
+
+  const pool = new SimplePool();
+
+  try {
+    infoBox.textContent = `🔍 Relay query for ID ${eventId.substring(0, 8)}...`;
+    const ev = await pool.get(relaysToUse, { ids: [eventId] });
+    pool.close(relaysToUse);
+
+    if (ev) {
+      if (ev.kind === 1) {
+        const hasRepliedTag = ev.tags.some(t => t[0] === 'e');
+        if (hasRepliedTag) {
+          infoBox.textContent = "No target loaded.";
+          alert("This event is a Kind 1 response (NIP-10). Publisher Studio only supports NIP-22 comments (Kind 1111) on root notes or 1111 comments, not standard note replicas.");
+          document.getElementById('output').textContent = "";
+          document.getElementById('comment-target').value = "";
+          return null;
         }
+      }
 
-        infoBox.textContent = `✅ Found event Kind ${ev.kind} (Author: ${ev.pubkey.substring(0, 8)}...)`;
-    
-        if (ev.kind === 1111) {
+      infoBox.textContent = `✅ Found event Kind ${ev.kind} (Author: ${ev.pubkey.substring(0, 8)}...)`;
+
+      if (ev.kind === 1111) {
         const rootETag = ev.tags.find(t => t[0] === 'E');
         const rootATag = ev.tags.find(t => t[0] === 'A');
         const rootKTag = ev.tags.find(t => t[0] === 'K');
@@ -317,31 +382,33 @@ wss://nos.lol</textarea>
         };
       }
 
-        return {
-          root: ev.id,
-          target: ev.id,
-          kind: ev.kind,
-          author: ev.pubkey,
-          isAddressable: false,
-          relays: hintRelays,
-          parentEvent: null
-        };
-      }
-    } catch (err) {
-      console.warn("Relay recovery failed:", err);
+      return {
+        root: ev.id,
+        target: ev.id,
+        kind: ev.kind,
+        author: ev.pubkey,
+        isAddressable: false,
+        relays: hintRelays,
+        parentEvent: null
+      };
     }
-
-    infoBox.textContent = `⚠️ Event not found online, using direct ID fallback.`;
-    return {
-      root: eventId,
-      target: eventId,
-      kind: 1,
-      author: "",
-      isAddressable: false,
-      relays: hintRelays,
-      parentEvent: null
-    };
+  } catch (err) {
+    pool.close(relaysToUse);
+    console.warn("Relay recovery failed:", err);
   }
+
+  infoBox.textContent = "⚠️ Event not found online, using direct ID fallback.";
+  return {
+    root: eventId,
+    target: eventId,
+    kind: 1,
+    author: "",
+    isAddressable: false,
+    relays: hintRelays,
+    parentEvent: null
+  };
+}
+
 
   window.addEventListener('DOMContentLoaded', async () => {
     loadChatHistory();
@@ -542,6 +609,7 @@ wss://nos.lol</textarea>
     }
   }
 });
+
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
 </script>
